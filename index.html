@@ -826,6 +826,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .legalpanel{max-height:calc(100dvh - 40px);display:flex;flex-direction:column;gap:10px;text-align:left}
 .legalbody{overflow:auto;-webkit-overflow-scrolling:touch;flex:1;min-height:0;padding-right:4px}
 .legalbody .sec{margin:0 0 14px}.legalbody h3{margin:0 0 6px}.legalbody h4{margin:12px 0 4px}.legalbody p{margin:0 0 8px;font-size:15px;line-height:1.45}
+
+.sec.beta .bigbtn{width:100%;margin-top:4px}
+.betanote{font-size:13px;opacity:.75;margin:6px 0 0;text-align:center}
 </style>
 
 
@@ -1114,7 +1117,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     <div class="ptab" id="pt-ov" role="tabpanel">
       <div class="sec beta">
         <h3>Kostenlose Testversion</h3>
-        <p>Nukis Wortwelt ist gerade kostenlos zum Ausprobieren. Ist Ihnen ein Fehler aufgefallen, hat etwas nicht geklappt oder haben Sie eine Idee? Sagen Sie uns Bescheid – jede Rückmeldung hilft, die App besser zu machen. Die Kontaktdaten stehen unter Wissen → Impressum.</p>
+        <p>Nukis Wortwelt ist gerade kostenlos zum Ausprobieren. Ist Ihnen ein Fehler aufgefallen, hat etwas nicht geklappt oder haben Sie eine Idee? Schreiben Sie uns kurz – jede Rückmeldung hilft, die App besser zu machen.</p>
+        <button class="bigbtn" id="btnFeedback">✉️ Rückmeldung senden</button>
+        <p class="betanote">Öffnet Ihr E-Mail-Programm. Es wird nur verschickt, was Sie selbst schreiben und absenden.</p>
       </div>
       <div class="pstats" id="pStatsP"></div>
       <div class="sec">
@@ -3764,6 +3769,11 @@ $('#btnGateX').onclick=()=>$('#gateOv').hidden=true;
 /* Impressum & Datenschutz: ohne Eltern-Sperre erreichbar, Text kommt aus dem Wissen-Bereich */
 $('#btnLegal').onclick=()=>{const b=$('#legalBody');if(!b.childElementCount){['#impressum','#datenschutz'].forEach(id=>{const c=$(id).cloneNode(true);c.removeAttribute('id');b.appendChild(c)})}$('#gateOv').hidden=true;$('#legalOv').hidden=false;b.scrollTop=0};
 $('#btnLegalX').onclick=()=>$('#legalOv').hidden=true;
+/* Rückmeldung zur Testversion: öffnet nur das E-Mail-Programm mit der Adresse aus dem Impressum, nichts wird automatisch gesendet */
+$('#btnFeedback').onclick=()=>{const ua=navigator.userAgent;const ger=/iPad/.test(ua)?'iPad':/iPhone/.test(ua)?'iPhone':/Android/.test(ua)?'Android':/Mac/.test(ua)?'Mac':/Windows/.test(ua)?'Windows':'anderes Gerät';
+  const a=$('#impressum a[href^="mailto:"]');const ziel=a?a.getAttribute('href').split('?')[0]:'mailto:';
+  const body=`Hallo,\n\nmeine Rückmeldung zu Nukis Wortwelt:\n\nWas hat gut geklappt?\n\n\nWas hat nicht geklappt oder war schwierig?\n\n\nIdeen und Wünsche:\n\n\nGerät: ${ger}\n`;
+  location.href=ziel+'?subject='+encodeURIComponent('Rückmeldung Nukis Wortwelt (Testversion)')+'&body='+encodeURIComponent(body)};
 (function(){const b=$('#btnGate'),bar=b.querySelector('i');let t0=0,raf=0;
   const step=()=>{const p=Math.min(1,(performance.now()-t0)/1500);bar.style.transform=`scaleX(${p})`;if(p>=1){end();$('#gateOv').hidden=true;openParents()}else raf=requestAnimationFrame(step)};
   const start=e=>{e.preventDefault();t0=performance.now();raf=requestAnimationFrame(step)};
