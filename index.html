@@ -3938,5 +3938,15 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostnam
 </script>
 
 <script>(function(){const sp=document.getElementById('splash');if(!sp)return;let t0=performance.now();const weg=()=>{if(sp.classList.contains('weg'))return;sp.classList.add('weg');setTimeout(()=>sp.remove(),500)};
- const go=()=>setTimeout(weg,Math.max(0,5000-performance.now()));if(document.readyState==='complete')go();else addEventListener('load',go,{once:true});sp.addEventListener('pointerdown',()=>{if(performance.now()>1500)weg()});setTimeout(weg,8000)})();</script>
+ const go=()=>setTimeout(weg,Math.max(0,5000-performance.now()));if(document.readyState==='complete')go();else addEventListener('load',go,{once:true});sp.addEventListener('pointerdown',()=>{if(performance.now()>1500)weg()});setTimeout(weg,8000)})();
+/* Leistenfarbe unten (Safari am iPhone) passend zum Bild der jeweiligen Seite */
+(function(){const e=document.getElementById('edgeBot');if(!e)return;let last='';
+ const upd=()=>{const sp=document.getElementById('splash');const scr=document.body.dataset.scr||'path';let c='#3a8a1a';
+  if(sp&&!sp.classList.contains('weg'))c='#3a8a1a';
+  else if(scr==='parents')c='#f4f7fb';
+  else if(scr==='home')c='#8fcf63';
+  else if(scr==='path'){const r=(document.getElementById('path').dataset.reg)||'karte';c=r==='karte'?'#649c23':r==='insel'?'#5f9a2e':'#3a8a1a'}
+  if(c!==last){e.style.background=c;last=c}};
+ setInterval(upd,400);upd()})();
+</script>
 </body></html>
