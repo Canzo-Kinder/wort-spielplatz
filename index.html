@@ -929,13 +929,18 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 /* Hinweistexte im Spiel gut lesbar, auch über Blumen */
 #stage .stage-note:not(:empty){background:rgba(255,255,255,.82);border-radius:12px;padding:3px 10px;width:fit-content;max-width:100%;margin-inline:auto;color:#3a4160}
 #stage .stage-note:empty{display:none}
+
+/* Safari (iPhone) färbt Status- und Adressleiste nach dem Element am Rand: oben Himmel, unten Wiese */
+#edgeTop,#edgeBot{position:fixed;left:0;right:0;height:1px;z-index:10001;pointer-events:none}
+#edgeTop{top:0;background:#46bdfd}
+#edgeBot{bottom:0;background:#3f911d}
 </style>
 
 
 <!-- ================= HOME ================= -->
 <!-- ================= SPIELPFAD (Startseite) ================= -->
 </head>
-<body><div id="splash" aria-hidden="true"><style>
+<body><div id="edgeTop" aria-hidden="true"></div><div id="edgeBot" aria-hidden="true"></div><div id="splash" aria-hidden="true"><style>
 #splash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:url(v/bg-wiese.webp) center top/auto 100% repeat-x,url(data:image/webp;base64,UklGRgQBAABXRUJQVlA4IPgAAAAwBwCdASoSAB4APrVKnUmnJCKhMAgA4BaJbACdOUE8biEKJv5m7Bb7t3SgZgN/c4XFjfaTji0jYIX21tAj524zfwAA/uh4TWUYGYLA+EE2Yjw8JtsFB0naWQvWQzPVb1kKQFjixo0wIN8T5HDXX5F8rtfXAfImIj/ylQddcitLXBSWH5dTD/Oo4hfs8uPC5vqrxk/cc/1hfyPJvzSEVWTPNkDxXZBwn9RcskYwFfGL2+YkjrgIzKJc2+/S96o1Xpj6yq5lRNowdx98A48YfDo0B/O5mH8MtCe8HEZopBpujTgQA6MCgoU7jfbeqSoxi4+hEWXjYKgAAA==) center/cover no-repeat,#46bdfd;overflow:hidden;transition:opacity .45s ease}
 #splash::after{content:"";position:absolute;left:50%;top:48%;width:min(120vw,720px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.55) 0,rgba(255,255,255,.25) 40%,rgba(255,255,255,0) 68%);pointer-events:none}
 #splash.weg{opacity:0;pointer-events:none}
