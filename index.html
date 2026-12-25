@@ -931,9 +931,10 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 #stage .stage-note:empty{display:none}
 
 /* Safari (iPhone) färbt Status- und Adressleiste nach dem Element am Rand: oben Himmel, unten Wiese */
-#edgeTop,#edgeBot{position:fixed;left:0;right:0;height:1px;z-index:10001;pointer-events:none}
+#edgeTop,#edgeBot{position:fixed;left:0;right:0;height:6px;z-index:10001}
 #edgeTop{top:0;background:#46bdfd}
-#edgeBot{bottom:0;background:#3f911d}
+#edgeBot{bottom:0;background:#3a8a1a}
+body[data-scr=parents] #edgeTop,body[data-scr=parents] #edgeBot{background:#f4f7fb}
 </style>
 
 
@@ -1569,7 +1570,7 @@ const $=s=>document.querySelector(s);
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 function pickN(arr,n,exclude=[]){const ex=new Set(exclude.map(x=>x.w));return shuffle(arr.filter(x=>!ex.has(x.w))).slice(0,n)}
-function show(id){['path','home','game','parents'].forEach(s=>$('#'+s).hidden=s!==id);const t=$('#toast');if(t&&t.dataset.off){delete t.dataset.off;t.hidden=true}}
+function show(id){['path','home','game','parents'].forEach(s=>$('#'+s).hidden=s!==id);document.body.dataset.scr=id;const t=$('#toast');if(t&&t.dataset.off){delete t.dataset.off;t.hidden=true}}
 
 /* ================= SPEECH ================= */
 let deVoice=null; const hasTTS='speechSynthesis' in window;
