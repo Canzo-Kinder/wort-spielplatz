@@ -941,6 +941,14 @@ body[data-scr=parents] #edgeTop,body[data-scr=parents] #edgeBot{background:#f4f7
 
 /* Nuki-Hinweis unten blockiert keine Fingertipps auf die Karte oder Spiele */
 #toast{pointer-events:none}
+
+/* Sehr kleine Handys (z. B. iPhone SE): Erwachsenen-Tipps ausblenden, Spiegel und Koffer kompakter */
+@media (orientation:portrait) and (max-height:620px){
+ .split.mund .stage-note,.kof~.stage-note,#stage .kcardw~.stage-note{display:none!important}
+ .mirrorbox .mirror{width:min(200px,21dvh)!important}
+ .mund .ringwrap{transform:scale(.8);margin:-12px 0}
+ .ksky{height:70px!important}
+}
 </style>
 
 
