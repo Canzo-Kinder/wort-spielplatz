@@ -840,7 +840,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 @media (orientation:landscape){
  #vidOv{background-image:linear-gradient(#46bdfd var(--bgy,0px),rgba(70,189,253,0) calc(var(--bgy,0px) + 60px)),url(v/bgq-wiese.webp)!important;background-repeat:no-repeat,no-repeat!important;background-size:100% 100%,auto calc(var(--bgw,100vh) * 1.6975)!important;background-position:0 0,50% var(--bgy,0px)!important}
 }
-@media (orientation:landscape) and (min-aspect-ratio:17/10){
+@media (orientation:landscape) and (min-aspect-ratio:19/10){
  #game,#path[data-reg=wiese]{background-image:url(v/bgq-wiese.webp)!important}
  #path[data-reg=wald]{background-image:url(v/bgq-wald.webp)!important}
  #path[data-reg=insel]{background-image:url(v/bgq-insel.webp)!important}
@@ -935,6 +935,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 #edgeTop{top:0;background:#46bdfd}
 #edgeBot{bottom:0;background:#3a8a1a}
 body[data-scr=parents] #edgeTop,body[data-scr=parents] #edgeBot{background:#f4f7fb}
+
+/* Menü auf Tablet und Computer breit genug, damit die Spielnamen nicht umbrechen */
+@media (min-width:521px) and (min-height:561px){.panel.menu{width:min(560px,92vw);max-width:560px}}
 </style>
 
 
@@ -3798,15 +3801,16 @@ function renderKarte(){
   const SR=sc.getBoundingClientRect(),offX=SR.left-P.left,offY=SR.top-P.top;
   const rs=Math.round(Math.min(dw*L.rs*(land&&P.height<500?.75:1),170));
   {const need=offY+rs*.5-dh*L.park[1]/100;if(need>oy)oy=Math.min(need,P.height*.15)} /* Nukis Park nicht unter der Kopfleiste */
+  {const ymax=Math.max(...REGIONS.map(r=>L[r.id][1])),lim=offY+SR.height-6-rs*.55-dh*ymax/100;if(oy>lim)oy=Math.max(lim,P.height-dh)} /* tiefstes Ziel nicht unter der Leiste unten (Handy quer) */
   pa.style.background=`url(${L.src}) ${ox}px ${oy}px / ${dw}px ${dh}px no-repeat,linear-gradient(#56b7f3 50%,#8fd16a 50%)`;
-  const A=([x,y])=>[ox+dw*x/100,oy+dh*y/100],pc=q=>{const [x,y]=A(q);return `left:${Math.round(x-offX)}px;top:${Math.round(y-offY)}px`},pa2=q=>{const [x,y]=A(q);return `left:${Math.round(x)}px;top:${Math.round(y)}px`};
+  const A=([x,y])=>[ox+dw*x/100,oy+dh*y/100],pc=q=>{const [x,y]=A(q);return `left:${Math.round(x-offX)}px;top:${Math.round(y-offY)}px`},pcK=q=>{let [x,y]=A(q);const m=rs*.5+8;x=Math.min(Math.max(x,offX+m),offX+SR.width-m);return `left:${Math.round(x-offX)}px;top:${Math.round(y-offY)}px`} /* Ziele bleiben ganz im Bild (Tablet quer) */,pa2=q=>{const [x,y]=A(q);return `left:${Math.round(x)}px;top:${Math.round(y)}px`};
   
   pm.classList.add('karte');pm.classList.toggle('klein',land&&P.height<500);pm.style.width=SR.width+'px';pm.style.height=SR.height+'px';pm.style.setProperty('--mw',Math.min(dw,P.width*1.1)+'px');pm.style.setProperty('--rs',rs+'px');
   const nx=nextStation(),nr=(regOf(nx)||REGIONS[0]).id,lk=r=>lockOn()&&regState(r).all;
   const regBtn=r=>{const st=regState(r),cl=[lk(r)?'lock':'',r.id===nr?'next':''].join(' ');
-    return `<button class="kreg ${cl}" data-r="${r.id}" style="${pc(L[r.id])}" aria-label="${r.name}: ${st.dn} von ${st.n} heute gespielt"><span class="kring">${lk(r)?LOCKSVG:''}</span><span class="pl">${r.name}</span><span class="kprog">${'●'.repeat(st.dn)}<i>${'●'.repeat(st.n-st.dn)}</i></span></button>`};
+    return `<button class="kreg ${cl}" data-r="${r.id}" style="${pcK(L[r.id])}" aria-label="${r.name}: ${st.dn} von ${st.n} heute gespielt"><span class="kring">${lk(r)?LOCKSVG:''}</span><span class="pl">${r.name}</span><span class="kprog">${'●'.repeat(st.dn)}<i>${'●'.repeat(st.n-st.dn)}</i></span></button>`};
   pm.innerHTML=(lk(REGIONS[2])?`<span class="kbrlock" style="${pc(L.bridge)}">${LOCKSVG}</span>`:'')+
-    `<button class="kreg kpark" data-r="park" style="${pc(L.park)}" aria-label="Nukis Park"><span class="kring"></span><span class="pl">Nukis Park</span></button>`+
+    `<button class="kreg kpark" data-r="park" style="${pcK(L.park)}" aria-label="Nukis Park"><span class="kring"></span><span class="pl">Nukis Park</span></button>`+
     REGIONS.map(regBtn).join('')+
     `<div class="pnuki knuki" style="${pc(L.NK[nr])}"><div class="bub">${doneToday().length?'Weiter geht\'s!':'Komm, wir spielen!'}</div><button class="mascot" id="pathNuki" aria-label="Nuki antippen oder auf ein Ziel ziehen"></button></div>`;
   /* lebendige Karte: Wolken, Schmetterlinge, Leuchtturm-Licht, Glitzern im Bach */

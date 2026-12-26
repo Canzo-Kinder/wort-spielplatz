@@ -40,6 +40,8 @@ Live: https://canzo-kinder.github.io/wort-spielplatz/ (GitHub Pages, Repo `Canzo
 
 ## Testen
 
+- Gesamtprüfung auf 10 Geräte-Größen: `node werkzeug/pruefung/pruefung.js <Ordner außerhalb des Repos>` (Details in `werkzeug/pruefung/LIESMICH.md`), danach `python3 werkzeug/pruefung/kontakt.py <Ordner>` und die Kontaktbögen selbst ansehen.
+
 - Mit Playwright (vorinstalliert): mindestens Handy hoch (390×844), Handy quer (844×390), Tablet (1024×768), Computer.
 - Auf JS-Fehler, abgeschnittene Knöpfe, waagrechtes Überlaufen, fehlende Clips und hängende Spiele achten.
 - Mikrofon-Spiele mit Fake-Audio testen (`--use-file-for-fake-audio-capture`); am Mac ist das Mikrofon deutlich
