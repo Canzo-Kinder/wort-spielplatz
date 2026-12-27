@@ -1,6 +1,8 @@
 name: Android-App bauen
 on:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   bauen:
     runs-on: ubuntu-latest
@@ -21,3 +23,17 @@ jobs:
           path: |
             werkzeug/android/app/build/outputs/bundle/release/*.aab
             werkzeug/android/app/build/outputs/apk/debug/*.apk
+      - name: Ergebnis in Zweig android-build ablegen
+        working-directory: .
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir /tmp/out
+          cp werkzeug/android/app/build/outputs/bundle/release/*.aab /tmp/out/nukis-wortwelt-unsigniert.aab
+          cp werkzeug/android/app/build/outputs/apk/debug/*.apk /tmp/out/nukis-wortwelt-test.apk
+          cd /tmp/out
+          git init -q -b android-build
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add . && git commit -q -m "Android-Bau ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" android-build

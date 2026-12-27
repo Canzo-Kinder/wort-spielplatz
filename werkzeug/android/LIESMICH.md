@@ -5,7 +5,7 @@ https://canzo-kinder.github.io/wort-spielplatz/ im Vollbild. Jede Änderung an d
 die App muss nur neu hochgeladen werden, wenn sich Name, Symbol oder Paket-Einstellungen ändern.
 
 - Paketname: `at.canzo.nukiswortwelt` (nie mehr ändern, sonst ist es eine neue App im Store)
-- Bauen: GitHub → Actions → „Android-App bauen“ → „Run workflow“. Ergebnis (Artefakt): unsignierte `.aab` und eine
+- Bauen: GitHub → Actions → „Android-App bauen“ → „Run workflow“. Ergebnis (Artefakt und Zweig `android-build`): unsignierte `.aab` und eine
   Test-`.apk` (Debug-Schlüssel, nur zum Ausprobieren).
 - Die `.aab` wird außerhalb des Repos mit dem Upload-Schlüssel signiert:
   `jarsigner -keystore upload-key.jks app-release.aab upload`
