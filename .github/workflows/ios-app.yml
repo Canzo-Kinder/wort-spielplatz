@@ -35,6 +35,9 @@ jobs:
         env:
           APPSTORE_KEY_P8: ${{ secrets.APPSTORE_KEY_P8 }}
         run: |
+          for v in APPLE_TEAM_ID APPSTORE_ISSUER_ID APPSTORE_KEY_ID APPSTORE_KEY_P8; do
+            [ -n "${!v}" ] || { echo "::error::GitHub-Secret $v fehlt (Einstellungen → Secrets and variables → Actions)"; exit 1; }
+          done
           mkdir -p "$RUNNER_TEMP/keys"
           printf '%s\n' "$APPSTORE_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_${APPSTORE_KEY_ID}.p8"
           echo "KEY_PATH=$RUNNER_TEMP/keys/AuthKey_${APPSTORE_KEY_ID}.p8" >> "$GITHUB_ENV"
