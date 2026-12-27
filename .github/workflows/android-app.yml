@@ -1,0 +1,24 @@
+name: Android-App bauen
+on:
+  workflow_dispatch:
+jobs:
+  bauen:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: werkzeug/android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Bauen
+        run: ./gradlew --no-daemon bundleRelease assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nukis-wortwelt-android
+          path: |
+            werkzeug/android/app/build/outputs/bundle/release/*.aab
+            werkzeug/android/app/build/outputs/apk/debug/*.apk
