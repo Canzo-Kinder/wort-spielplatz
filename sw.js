@@ -16,7 +16,7 @@ self.addEventListener('fetch',e=>{
   const r=e.request,u=new URL(r.url);if(r.method!=='GET')return;
   if(u.pathname.endsWith('.mp4'))return; /* Video direkt aus dem Netz (Teil-Anfragen) */
   if(r.mode==='navigate'){ /* Seite: zuerst frisch aus dem Netz, sonst gespeichert */
-    e.respondWith(fetch(r.url,{cache:'no-cache',credentials:'same-origin'}).then(res=>{if(res.ok){const cp=res.clone();caches.open(VER).then(c=>c.put('index.html',cp))}return res}).catch(()=>caches.match('index.html')));return}
+    e.respondWith(fetch(r.url,{cache:'no-cache',credentials:'same-origin'}).then(res=>{if(res.ok&&/\/(index\.html)?$/.test(new URL(r.url).pathname)){const cp=res.clone();caches.open(VER).then(c=>c.put('index.html',cp))}return res}).catch(()=>caches.match('index.html')));return}
   e.respondWith(caches.match(r,{ignoreSearch:u.origin===location.origin}).then(hit=>hit||fetch(r).then(res=>{
     if(res&&(res.ok||res.type==='opaque')&&(u.origin===location.origin||/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com/.test(u.host))){const cp=res.clone();caches.open(VER).then(c=>c.put(r,cp))}
     return res})))
