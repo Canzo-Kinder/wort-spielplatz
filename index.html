@@ -1641,6 +1641,31 @@ async function say(text,rate){
   }
   return sayTTS(text,rate);
 }
+/* Satzteile ohne Aussetzer: mehrere Aufnahmen vorher zu EINER zusammenfügen (Stille an den Rändern weg, ähnlich laut).
+   Einzeln abgespielt lädt das iPhone jede Datei neu – dann hört man mitten im Satz eine Lücke. */
+const JOIN=new Map();
+function joinClips(files){const key=files.join('+');if(JOIN.has(key))return JOIN.get(key);
+  const pr=(async()=>{const R=22050,OC=window.OfflineAudioContext||window.webkitOfflineAudioContext,oc=new OC(1,1,R);
+    const bufs=await Promise.all(files.map(async f=>{const x=await fetch('n/'+f);if(!x.ok)throw 0;const ab=await x.arrayBuffer();return new Promise((ok,no)=>{const q=oc.decodeAudioData(ab,ok,no);q&&q.catch&&q.catch(no)})}));
+    const st=Math.round(R/100);
+    const teile=bufs.map(b=>{const d=b.getChannelData(0),lv=[];for(let i=0;i+st<=d.length;i+=st){let e=0;for(let j=i;j<i+st;j++)e+=d[j]*d[j];lv.push(Math.sqrt(e/st))}
+      const mx=Math.max(...lv,1e-5),an=lv.findIndex(v=>v>mx*.013);let en=lv.length-1;while(en>an&&lv[en]<mx*.013)en--;
+      return {d:d.slice(Math.max(0,(an-1)*st),Math.min(d.length,(en+3)*st)),mx}});
+    const ziel=Math.max(...teile.map(t=>t.mx)),gap=Math.round(R*.04),end=Math.round(R*.15);
+    const out=new Float32Array(teile.reduce((n,t)=>n+t.d.length+gap,0)+end);let o=Math.round(R*.02);
+    for(const t of teile){let pk=0;for(const v of t.d)pk=Math.max(pk,Math.abs(v));const g=Math.min(1.5,ziel/t.mx,.95/(pk||1)),n=t.d.length,f=Math.min(90,n>>1);
+      for(let i=0;i<n;i++)out[o+i]=t.d[i]*g*Math.min(1,i/f,(n-1-i)/f);o+=n+gap}
+    const w=new DataView(new ArrayBuffer(44+out.length*2)),str=(a,t)=>[...t].forEach((c,i)=>w.setUint8(a+i,c.charCodeAt(0)));
+    str(0,'RIFF');w.setUint32(4,36+out.length*2,true);str(8,'WAVEfmt ');w.setUint32(16,16,true);w.setUint16(20,1,true);w.setUint16(22,1,true);w.setUint32(24,R,true);w.setUint32(28,R*2,true);w.setUint16(32,2,true);w.setUint16(34,16,true);str(36,'data');w.setUint32(40,out.length*2,true);
+    for(let i=0;i<out.length;i++)w.setInt16(44+i*2,Math.max(-1,Math.min(1,out[i]))*32767,true);
+    return URL.createObjectURL(new Blob([w.buffer],{type:'audio/wav'}))})().catch(()=>null);
+  JOIN.set(key,pr);if(JOIN.size>30){const k=JOIN.keys().next().value,alt=JOIN.get(k);JOIN.delete(k);alt.then(u=>u&&URL.revokeObjectURL(u))}
+  return pr}
+const joinFiles=parts=>{const f=CLIPS?parts.map(p=>CLIPS[ckey(p)]):[];return f.length&&f.every(Boolean)?f:null};
+async function sayJoin(parts,rate){if(S.mute)return;const tok=sayToken,f=joinFiles(parts);
+  const u=f?await Promise.race([joinClips(f),wait(1500)]):null;if(tok!==sayToken)return;
+  if(u)return playFile(u,Math.min(1.4,Math.max(.7,(rate||S.rate)/.85)),tok);
+  for(const p of parts){if(tok!==sayToken)return;await say(p,rate)}}
 function hush(){sayToken++;talk(false);try{player.pause()}catch(e){}try{MED.p&&MED.p.pause()}catch(e){}try{noiseSrc&&noiseSrc.stop()}catch(e){}noiseSrc=null;if(hasTTS)try{speechSynthesis.cancel()}catch(e){}}
 async function saySyllables(word){
   const tk=sayToken;await say(word.w);await wait(250);
@@ -1797,6 +1822,7 @@ function openFly(){sfxLoad();
     const go=async voice=>{if(arcTimeUp()||freeStars()<arcCost()){msg.querySelector('p').textContent=arcPay();return}
       if(voice&&!F.an){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')await ac.resume();
           MED.f=await (aSess('play-and-record'),navigator.mediaDevices).getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+          if(FLY!==F){micAus('f');return}
           F.src=ac.createMediaStreamSource(MED.f);F.an=ac.createAnalyser();F.an.fftSize=1024;F.src.connect(F.an);F.td=new Float32Array(F.an.fftSize);F.fd=new Float32Array(F.an.frequencyBinCount)}
         catch(e){msg.querySelector('p').textContent='Das Mikrofon geht hier nicht. Spiel mit Tippen!';return}}
       {const er=arcPay();if(er){msg.querySelector('p').textContent=er;return}}hush();F.voice=voice;F.floor=0;F.calN=0;F.calT=performance.now();reset();msg.innerHTML='';
@@ -1876,6 +1902,7 @@ function openRace(){sfxLoad();
     const go=async voice=>{if(arcTimeUp()||freeStars()<arcCost()){msg.querySelector('p').textContent=arcPay();return}
       if(voice&&!F.an){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')await ac.resume();
           MED.f=await (aSess('play-and-record'),navigator.mediaDevices).getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+          if(FLY!==F){micAus('f');return}
           F.src=ac.createMediaStreamSource(MED.f);F.an=ac.createAnalyser();F.an.fftSize=1024;F.src.connect(F.an);F.td=new Float32Array(F.an.fftSize)}
         catch(e){msg.querySelector('p').textContent='Das Mikrofon geht hier nicht. Spiel ohne Turbo!';return}}
       {const er=arcPay();if(er){msg.querySelector('p').textContent=er;return}}hush();F.voice=voice;F.floor=0;pickZ();reset();msg.innerHTML=`<h3>${ZIEL[z].name}</h3><p>Sammle alle Bilder mit ${ZIEL[z].name}!</p>`;
@@ -2566,6 +2593,7 @@ function mundGlide(){if(matchMedia('(prefers-reduced-motion: reduce)').matches)r
 var noiseSrc=null;
 var MED={a:null,v:null,g:null,p:null,u:null,lock:false};
 async function micStream(){if(MED.a&&MED.a.active)return MED.a;MED.a=await (aSess('play-and-record'),navigator.mediaDevices).getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});return MED.a}
+function micAus(k){if(MED[k]){MED[k].getTracks().forEach(t=>t.stop());MED[k]=null}aSess('playback')}
 function stopMedia(){['a','v','g'].forEach(k=>{if(MED[k]){MED[k].getTracks().forEach(t=>t.stop());MED[k]=null}});try{MED.p&&MED.p.pause()}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stopMedia();hush()}});
 function canRecord(){return !!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder)}
@@ -2639,6 +2667,7 @@ function openVoiceGame(z){
     try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running'){try{await ac.resume()}catch(e){}}
       if(ac.state!=='running'){try{ac.close()}catch(e){}ac=new (window.AudioContext||window.webkitAudioContext)();try{await ac.resume()}catch(e){}}
       MED.g=await (aSess('play-and-record'),navigator.mediaDevices).getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+      if(!ov.isConnected){micAus('g');return}
       src=ac.createMediaStreamSource(MED.g);an=ac.createAnalyser();an.fftSize=2048;an.smoothingTimeConstant=.25;src.connect(an);fl=new Float32Array(an.frequencyBinCount);td=new Float32Array(an.fftSize)}
     catch(e){hint.textContent='Das Mikrofon ist hier nicht erlaubt. Frag einen Erwachsenen.';go.disabled=false;return}
     live=true;p=0;cnt=0;won=false;floor=null;cal=performance.now();calN=0;still=0;neu=0;hint.textContent='Psst … kurz ganz leise sein …';go.textContent='🎤 Ich höre zu';
@@ -2963,13 +2992,15 @@ function renderPraep(){const T=G.task;G.rec=true;
 const MERKW=['Hund','Katze','Ball','Sonne','Haus','Auto','Baum','Fisch','Apfel','Mond','Stern','Blume','Schuh','Hut','Buch','Kuh','Maus','Ente','Banane','Tasse','Zug','Boot','Uhr','Brot'];
 function merkTask(i){const pool=MERKW.filter(w=>hasPic(w)&&ART[w]).map(w=>WX[w]);const g=G.L<=2?4:6,n=G.L<=2?2:G.L<=4?3:4;
   const grid=pickN(pool,g,[]);const seq=shuffle(grid.slice()).slice(0,n);return {grid,seq,step:0,target:seq[0],text:'Hör gut zu und merk es dir!'}}
-async function merkSpeak(T){const tk=sayToken;let txt='';for(let k=0;k<T.seq.length;k++){const lead=k===0?'Tipp zuerst auf':k===T.seq.length-1&&T.seq.length>2?'und zum Schluss auf':'dann auf';
+const merkLead=(T,k)=>k===0?'Tipp zuerst auf':k===T.seq.length-1&&T.seq.length>2?'und zum Schluss auf':'dann auf';
+async function merkSpeak(T){const tk=sayToken;let txt='';for(let k=0;k<T.seq.length;k++){const lead=merkLead(T,k);
   const obj=accArt(T.seq[k].w)+' '+T.seq[k].w;txt+=(k?', ':'')+(k?lead:'Tipp zuerst auf')+' '+obj;bubble(txt+' …');
-  await say(lead);if(tk!==sayToken)return;await say(obj+'.');if(tk!==sayToken)return;await wait(220)}
+  await sayJoin([lead,obj]);if(tk!==sayToken)return;await wait(220)}
   bubble('Jetzt du! Was hast du dir gemerkt?')}
 function renderMerk(){const T=G.task;G.rec=true;
   $('#stage').innerHTML=`<div class="merk"><div class="speak"><button class="bigbtn" id="meHear">🔊 Nochmal hören</button></div>${cardsHTML(T.grid,'<i class="mnum"></i>')}</div>`;
   const hear=async()=>{hush();T.step=0;document.querySelectorAll('#stage .card').forEach(c=>{c.classList.remove('right','hint');c.querySelector('.mnum').textContent=''});const tk=sayToken;await say(T.text);if(tk===sayToken)await merkSpeak(T)};
+  T.seq.forEach((w,k)=>{const f=joinFiles([merkLead(T,k),accArt(w.w)+' '+w.w]);if(f)joinClips(f)}); /* schon vorbereiten, während Nuki „Hör gut zu“ sagt */
   $('#meHear').onclick=hear;
   document.querySelectorAll('#stage .card').forEach(c=>c.onclick=async()=>{if(G.busy||c.classList.contains('right'))return;
     const want=T.seq[T.step];
@@ -2998,7 +3029,7 @@ function quatschTask(i){const z=G.z||rnd(zielKeys());const sj=pickN(qSubjects(z)
   const pick=pickT(ob.filter(o=>!used.includes(o.w)),[])||rnd(ob);o3.push(pick);o3.push(...pickN(ob,2,[pick]));
   return {z,subs:sj,objs:shuffle(o3),sub:null,obj:null,text:'Bau einen Quatsch-Satz! Wer soll es sein?'}}
 function qMark(t,z){return t.replace(QRX[z],m=>`<mark>${m}</mark>`)}
-async function qSay(T){await say(qSubjText(T.sub.w));if(!T.obj)return;await say(qObjText(T.obj.w))}
+async function qSay(T,rate){if(!T.obj)return say(qSubjText(T.sub.w),rate);await sayJoin([qSubjText(T.sub.w),qObjText(T.obj.w)],rate)}
 function renderQuatsch(){
   const T=G.task,z=T.z,step=!T.sub?1:!T.obj?2:3;
   const slot=(o,n)=>`<div class="qslot ${o?'full':''} ${step===n?'now':''}">${o?`<span class="em">${o.e}</span>`:`<span class="q">${n===1?'Wer?':'Was?'}</span>`}</div>`;
@@ -3017,7 +3048,7 @@ function renderQuatsch(){
     <div class="speak"><button class="bigbtn" id="qModel">🔊 Nuki sagt es</button><button class="bigbtn light" id="qSlow">🐢 Langsam</button></div>
     ${practiceBox('q')}${rateRow('q')}</div>`;
   $('#qModel').onclick=()=>{hush();qSay(T)};
-  $('#qSlow').onclick=async()=>{hush();await say(qSubjText(T.sub.w),.62);await say(qObjText(T.obj.w),.62)};
+  $('#qSlow').onclick=()=>{hush();qSay(T,.62)};
   wireRecord('q',null,8000);
   const done=async good=>{if(G.busy)return;G.busy=true;hush();logTrial(z,good);recordWord(T.obj.w,good);G.rec=true;if(good){G.first++}
     addStar();fxRight();setMood($('#gameMascot'),good?'happy':'trost');const t=good?rnd(['Wunderbar gesprochen!','Super, das klang toll!','Klasse!']):'Toll, dass du es probiert hast!';
