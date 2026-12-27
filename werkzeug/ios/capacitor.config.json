@@ -1,0 +1,7 @@
+{
+  "appId": "at.canzo.nukiswortwelt",
+  "appName": "Nukis Wortwelt",
+  "webDir": "www",
+  "backgroundColor": "#8fd16a",
+  "ios": { "contentInset": "never", "allowsLinkPreview": false, "scrollEnabled": false }
+}
