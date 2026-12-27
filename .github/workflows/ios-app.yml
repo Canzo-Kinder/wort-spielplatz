@@ -8,7 +8,7 @@ on:
         default: false
 jobs:
   bauen:
-    runs-on: macos-15
+    runs-on: macos-26
     defaults:
       run:
         working-directory: werkzeug/ios
@@ -21,6 +21,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Xcode-Version anzeigen (Apple verlangt mindestens Xcode 26)
+        run: xcodebuild -version && xcodebuild -showsdks | grep -i iphoneos
       - name: Web-App in die App kopieren
         run: |
           npm ci
