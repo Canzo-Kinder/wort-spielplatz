@@ -2274,6 +2274,13 @@ function similarityKid(alts,word){const w=fold(word);let best=similarity(alts,wo
   for(const alt of alts){const t=fold(alt),tk=t.split(' ').filter(Boolean),c=[t,t.replace(/ /g,''),...tk];for(let i=0;i<tk.length-1;i++)c.push(tk[i]+tk[i+1]);
     for(const x of c){if(!x)continue;if(x.includes(w)&&w.length>=3)return 1;const v=1-lev(x,w)/Math.max(x.length,w.length);if(v>best)best=v}}
   return best}
+/* Richtig ist nur das ganze Wort. Gleich klingende Schreibweisen zählen (Hund/Hunt, Schal/Schall, Regen Bogen),
+   andere Laute nicht (Nutel statt Nudel, Schiffele statt Schiff, Tatze statt Katze). */
+const FUELL=/\b(der|die|das|dem|den|ein|eine|einen|ist|ja|und|sag|mal|hier|nuki|aeh|aehm|hm)\b/g;
+function klang(t){return norm(t).replace(/aeu/g,'eu').replace(/ai/g,'ei').replace(/ae/g,'e').replace(/ph/g,'f').replace(/v/g,'f').replace(/ck/g,'k').replace(/tz/g,'z').replace(/dt/g,'t').replace(/th/g,'t').replace(/\bc(?!h)/g,'k')
+  .replace(/ie/g,'i').replace(/([aeiou])h(?![aeiou])/g,'$1').replace(/(.)\1+/g,'$1').replace(/d\b/g,'t').replace(/b\b/g,'p').replace(/g\b/g,'k').replace(/y\b/g,'i').replace(/el\b/g,'l').replace(/en\b/g,'n').trim()}
+function genauGesagt(text,word){const w=klang(word),n=norm(text).replace(FUELL,' ').replace(/\s+/g,' ').trim();if(!n)return false;
+  const tk=n.split(' ').map(klang);return tk.every(x=>x===w)||klang(n.replace(/ /g,''))===w}
 function similarity(alts,word){const w=norm(word);let best=0;
   for(const alt of alts){const t=norm(alt);for(const tok of [t,...t.split(/\s+/)]){if(!tok)continue;const v=1-lev(tok,w)/Math.max(tok.length,w.length);if(v>best)best=v}}
   return best}
@@ -2321,12 +2328,12 @@ function renderSprechen(){
       if(r.error&&['not-allowed','service-not-allowed','audio-capture','unsupported','start'].includes(r.error)){
         micBroken=true;note.textContent='Das Mikrofon ist hier nicht erlaubt. Bitte die Knöpfe unten nutzen.';btn.disabled=true;btn.style.opacity=.4;return}
       if(!r.alts.length){note.textContent='Ich habe nichts gehört. Tipp nochmal und sprich etwas lauter!';say('Ich habe dich nicht gehört. Probier es nochmal!');return}
-      const sim=similarityKid(r.alts,T.target.w),need=[0,.4,.45,.5,.56,.62][G.L];
+      const sim=similarityKid(r.alts,T.target.w),ok=(G.L===1?r.alts.slice(0,2):r.alts.slice(0,1)).some(a=>genauGesagt(a,T.target.w));
       heard.textContent='Gehört: „'+r.alts[0]+'“';
-      if(sim>=need){done(true,rnd(['Ich hab dich gehört! ','Super! ','Toll gesagt! '])+T.target.w+'!');return}
+      if(ok){done(true,rnd(['Ich hab dich gehört! ','Super! ','Toll gesagt! '])+T.target.w+'!');return}
       tries++;fxSoft();setMood($('#gameMascot'),'think');
       if(tries>=3){done(false,'Toll probiert! Wir üben '+T.target.w+' später nochmal.');return}
-      const t=sim>=need-.2?'Fast! Hör nochmal genau: ':'Hör mir nochmal zu: ';
+      const t=sim>=.5?'Fast! Hör nochmal genau: ':'Hör mir nochmal zu: ';
       bubble(t+T.target.w);note.textContent='Nochmal! Tipp aufs Mikrofon.';await say(t);await saySyllables(T.target);
     };
   }
@@ -3132,9 +3139,9 @@ function renderNV(){
       const r=await listenOnce(()=>{btn.classList.remove('wait');btn.classList.add('on');note.textContent='Ich höre zu …'});btn.classList.remove('on','wait');bm=false;
       if(r.error&&['not-allowed','service-not-allowed','audio-capture','unsupported','start'].includes(r.error)){micBroken=true;note.textContent='Das Mikrofon ist hier nicht erlaubt. Bitte die Knöpfe unten nutzen.';btn.disabled=true;btn.style.opacity=.4;return}
       if(!r.alts.length){note.textContent='Ich habe nichts gehört. Tipp nochmal!';say('Ich habe dich nicht gehört.');return}
-      const sa=similarity(r.alts,a.w),sb=similarity(r.alts,b.w);heard.textContent='Gehört: „'+r.alts[0]+'“';
-      if(Math.max(sa,sb)<.5||Math.abs(sa-sb)<.08){note.textContent='Nicht ganz sicher – Erwachsene, bitte unten tippen, was Sie gehört haben.';return}
-      const best=sa>sb?a.w:b.w;
+      const sa=genauGesagt(r.alts[0],a.w),sb=genauGesagt(r.alts[0],b.w);heard.textContent='Gehört: „'+r.alts[0]+'“';
+      if(sa===sb){note.textContent='Nicht ganz sicher – Erwachsene, bitte unten tippen, was Sie gehört haben.';return}
+      const best=sa?a.w:b.w;
       if(S.ear==='erwachsen'){$('#stage').querySelectorAll('[data-h]').forEach(x=>x.classList.toggle('sugg',x.dataset.h===best));note.textContent='Erwachsene: Stimmt das? Bitte unten antippen, was Sie gehört haben.';return}
       deliver(best)}}
   wait(250).then(ctxSay);
