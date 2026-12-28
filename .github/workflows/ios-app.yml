@@ -1,63 +1,50 @@
 name: iPhone-App bauen
 on:
   workflow_dispatch:
-    inputs:
-      nur_testen:
-        description: 'Nur testen (ohne Apple-Konto, nichts hochladen)'
-        type: boolean
-        default: false
 jobs:
-  bauen:
+  probe:
     runs-on: macos-26
-    defaults:
-      run:
-        working-directory: werkzeug/ios
-    env:
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
-      APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+    defaults: {run: {working-directory: werkzeug/ios}}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Xcode-Version anzeigen (Apple verlangt mindestens Xcode 26)
-        run: xcodebuild -version && xcodebuild -showsdks | grep -i iphoneos
-      - name: Web-App in die App kopieren
-        run: |
+        with: {node-version: '22'}
+      - run: |
           npm ci
           mkdir -p www
           rsync -a --delete --exclude .git --exclude .github --exclude werkzeug --exclude '*.md' ../../ www/
+          cat > www/probe.js <<'JS'
+          (async()=>{const L=(...a)=>console.log('PROBE '+a.join(' '));const w=ms=>new Promise(r=>setTimeout(r,ms));
+          window.onerror=(m)=>L('JSFEHLER',m);await w(5000);const O=ohr();const P=async n=>{const p=await O.pegel();L(n,'an',p.an,'stuecke',p.z,'rate',p.rate,'sitzung',p.kat)};
+          await P('vorher');const M=await ohrMotor(O,1024);await w(500);await P('spiel');await w(500);await P('spiel+0.5s');say('Hör gut zu und merk es dir!');await w(700);await P('waehrend Nuki spricht');await w(700);await P('waehrend Nuki spricht 2');
+          for(let i=0;i<4;i++){tone([600],.1);await w(300)}await P('nach Toenen');const f=new Float32Array(512);M.an.getFloatFrequencyData(f);L('fft ok',f.length);M.src.disconnect();micFrei();await w(500);await P('nach micFrei');
+          const t0=performance.now();await say('Hör gut zu und merk es dir!');L('sprechen ms',Math.round(performance.now()-t0));await P('nach Sprechen');
+          for(let k=0;k<3;k++){const u=recordClip(1500);await w(800);await P('aufnahme');await u;await P('nach aufnahme')}
+          document.querySelectorAll('.overlay').forEach(o=>o.hidden=true);show('game');startGame('sprechen');await w(1000);L('FERTIG')})();
+          JS
+          sed -i '' 's#</body>#<script src="probe.js"></script></body>#' www/index.html
+          grep -c probe.js www/index.html || echo '<script src="probe.js"></script>' >> www/index.html
           npx cap sync ios
-      - name: Probe-Bau ohne Unterschrift
-        if: ${{ inputs.nur_testen }}
-        run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination generic/platform=iOS CODE_SIGNING_ALLOWED=NO build | tail -n 30
-      - name: Apple-Schlüssel bereitlegen
-        if: ${{ !inputs.nur_testen }}
-        env:
-          APPSTORE_KEY_P8: ${{ secrets.APPSTORE_KEY_P8 }}
+      - run: |
+          sed -i '' 's/"rate": self.rate\]/"rate": self.rate, "kat": AVAudioSession.sharedInstance().category.rawValue + "|" + AVAudioSession.sharedInstance().mode.rawValue + "|" + (AVAudioSession.sharedInstance().currentRoute.outputs.first?.portType.rawValue ?? "-")]/' ios/App/App/AppDelegate.swift
+          grep -c '"kat"' ios/App/App/AppDelegate.swift
+      - name: Geraete-Bau
         run: |
-          for v in APPLE_TEAM_ID APPSTORE_ISSUER_ID APPSTORE_KEY_ID APPSTORE_KEY_P8; do
-            [ -n "${!v}" ] || { echo "::error::GitHub-Secret $v fehlt (Einstellungen → Secrets and variables → Actions)"; exit 1; }
-          done
-          mkdir -p "$RUNNER_TEMP/keys"
-          printf '%s\n' "$APPSTORE_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_${APPSTORE_KEY_ID}.p8"
-          echo "KEY_PATH=$RUNNER_TEMP/keys/AuthKey_${APPSTORE_KEY_ID}.p8" >> "$GITHUB_ENV"
-      - name: App-ID prüfen
-        if: ${{ !inputs.nur_testen }}
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination generic/platform=iOS CODE_SIGNING_ALLOWED=NO build | grep -E "error:|warning: .*AppDelegate|AppDelegate.swift:|BUILD" | sort -u | tail -n 30
+      - name: Simulator
         run: |
-          pip3 install --break-system-packages -q pyjwt cryptography
-          python3 bundle-id.py
-      - name: Bauen und zu TestFlight hochladen
-        if: ${{ !inputs.nur_testen }}
-        run: |
-          AUTH="-allowProvisioningUpdates -authenticationKeyPath $KEY_PATH -authenticationKeyID $APPSTORE_KEY_ID -authenticationKeyIssuerID $APPSTORE_ISSUER_ID"
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
-            -destination generic/platform=iOS -archivePath "$RUNNER_TEMP/App.xcarchive" archive \
-            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" $AUTH
-          sed "s/TEAM_ID/$APPLE_TEAM_ID/" ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
-            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/out" $AUTH
-      - name: Schlüssel entfernen
+          set +e
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD"
+          U=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if 'iPhone' in x['name'] and 'Pro' in x['name']][-1])")
+          xcrun simctl boot $U; xcrun simctl bootstatus $U -b | tail -n 1
+          A=$(find /tmp/dd/Build/Products -name App.app -maxdepth 3 | head -1)
+          xcrun simctl install $U "$A"
+          xcrun simctl privacy $U grant microphone at.canzo.nukiswortwelt
+          (xcrun simctl launch --console-pty $U at.canzo.nukiswortwelt > /tmp/log.txt 2>&1 &)
+          for i in $(seq 1 60); do grep -q "PROBE FERTIG" /tmp/log.txt && break; sleep 3; done
+          xcrun simctl io $U screenshot /tmp/bild.png
+          grep -E "PROBE|NukiOhr|rror" /tmp/log.txt | cut -c1-300 | head -n 80
+          tail -n 15 /tmp/log.txt | cut -c1-300
+      - uses: actions/upload-artifact@v4
         if: always()
-        run: rm -rf "$RUNNER_TEMP/keys"
+        with: {name: probe, path: /tmp/bild.png}
