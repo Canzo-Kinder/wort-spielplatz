@@ -3,13 +3,15 @@ on:
   workflow_dispatch:
 jobs:
   probe:
-    runs-on: macos-26
+    runs-on: ${{ matrix.os }}
+    strategy: {fail-fast: false, matrix: {os: [macos-26, macos-15, macos-latest]}}
     defaults: {run: {working-directory: werkzeug/ios}}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
       - run: |
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); sudo xcode-select -s $X; xcodebuild -version
           npm ci
           mkdir -p www
           rsync -a --delete --exclude .git --exclude .github --exclude werkzeug --exclude '*.md' ../../ www/
@@ -47,4 +49,4 @@ jobs:
           tail -n 15 /tmp/log.txt | cut -c1-300
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: probe, path: /tmp/bild.png}
+        with: {name: "probe-${{ matrix.os }}", path: /tmp/bild.png}
