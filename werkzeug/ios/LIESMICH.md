@@ -11,3 +11,6 @@ GitHub → Actions → „iPhone-App bauen“ → „Run workflow“.
 - Neue Version: `MARKETING_VERSION` in `ios/App/App.xcodeproj/project.pbxproj` erhöhen; die Build-Nummer zählt
   GitHub automatisch hoch.
 - Änderungen an der Web-App kommen bei iOS nur mit einem neuen Build in die App (anders als bei Android).
+- **Mikrofon in der iPhone-App:** läuft über das eigene Werkzeug `NukiOhr` (in `ios/App/App/AppDelegate.swift`), nicht über
+  WebKit – sonst bleibt der Ton nach dem Zuhören leise und der orange Punkt an. In `index.html` liefert `ohr()` das Werkzeug
+  (im Browser `null`). Neue Mikrofon-Funktionen immer zuerst über `ohr()` laufen lassen.
