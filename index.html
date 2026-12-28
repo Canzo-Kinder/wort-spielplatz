@@ -825,6 +825,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 }
 
 /* Testversion und Impressum */
+.storeapp .spbeta{display:none}
+.fragegrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%}
+@media (max-height:500px){.fragegrid{grid-template-columns:repeat(4,1fr)}#frageOv .panel{gap:6px;padding-block:14px}#frageOv p,#frageOv h2{margin:0}}
 #splash .spbeta{font-family:Nunito,system-ui,sans-serif;font-weight:800;font-size:clamp(12px,3.2vmin,15px);color:#fff;background:#7c6cf2;padding:3px 12px;border-radius:999px;letter-spacing:.02em;animation:splUp .6s .5s ease-out both}
 .sec.beta{background:linear-gradient(135deg,#f1edff,#e8f7ff);border:2px solid #d9d0ff}
 .sec.beta h3{color:#5b4bd6}
@@ -963,7 +966,7 @@ body[data-scr=parents] #edgeTop,body[data-scr=parents] #edgeBot{background:#f4f7
 <!-- ================= HOME ================= -->
 <!-- ================= SPIELPFAD (Startseite) ================= -->
 </head>
-<body><script>try{if(window.Capacitor||location.protocol==='capacitor:'||navigator.standalone||matchMedia('(display-mode: standalone)').matches)document.documentElement.classList.add('alsapp')}catch(e){}</script><div id="edgeTop" aria-hidden="true"></div><div id="edgeBot" aria-hidden="true"></div><div id="splash" aria-hidden="true"><style>
+<body><script>if(location.protocol==='capacitor:')document.documentElement.classList.add('storeapp');try{if(window.Capacitor||location.protocol==='capacitor:'||navigator.standalone||matchMedia('(display-mode: standalone)').matches)document.documentElement.classList.add('alsapp')}catch(e){}</script><div id="edgeTop" aria-hidden="true"></div><div id="edgeBot" aria-hidden="true"></div><div id="splash" aria-hidden="true"><style>
 #splash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:url(v/bg-wiese.webp) center top/auto 100% repeat-x,url(data:image/webp;base64,UklGRgQBAABXRUJQVlA4IPgAAAAwBwCdASoSAB4APrVKnUmnJCKhMAgA4BaJbACdOUE8biEKJv5m7Bb7t3SgZgN/c4XFjfaTji0jYIX21tAj524zfwAA/uh4TWUYGYLA+EE2Yjw8JtsFB0naWQvWQzPVb1kKQFjixo0wIN8T5HDXX5F8rtfXAfImIj/ylQddcitLXBSWH5dTD/Oo4hfs8uPC5vqrxk/cc/1hfyPJvzSEVWTPNkDxXZBwn9RcskYwFfGL2+YkjrgIzKJc2+/S96o1Xpj6yq5lRNowdx98A48YfDo0B/O5mH8MtCe8HEZopBpujTgQA6MCgoU7jfbeqSoxi4+hEWXjYKgAAA==) center/cover no-repeat,#46bdfd;overflow:hidden;transition:opacity .45s ease}
 #splash::after{content:"";position:absolute;left:50%;top:48%;width:min(120vw,720px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.55) 0,rgba(255,255,255,.25) 40%,rgba(255,255,255,0) 68%);pointer-events:none}
 #splash.weg{opacity:0;pointer-events:none}
@@ -1330,7 +1333,7 @@ body[data-scr=parents] #edgeTop,body[data-scr=parents] #edgeBot{background:#f4f7
       <p class="hint">Bei „An“ öffnet sich auf dem Spielpfad immer die nächste Station, wenn die vorige einmal geschafft ist. Bei „Aus“ sind alle Stationen offen. Ohne Einstellung gilt: für 7–8 Jahre an, für jüngere Kinder aus. Das Laut-Training unten in der Leiste ist immer offen.</p>
       <div class="lbl">Mikrofon bei „Sprich mit Nuki“ und „Nuki versteht dich“</div>
       <div class="seg" id="segMic"></div>
-      <p id="micInfo">Mit Mikrofon hört die App, ob Ihr Kind das Wort gesagt hat. Die Erkennung ist großzügig eingestellt, weil Spracherkennung für Erwachsenen-Stimmen gebaut ist und Kinder mit Aussprachestörungen oft nicht sicher erkennt. Die Knöpfe zum Selbst-Bewerten bleiben deshalb immer da. <b>Datenschutz:</b> In Chrome und Edge wird die Aufnahme zur Erkennung an den Browser-Anbieter (Google bzw. Microsoft) geschickt, in Safari teils an Apple. Gespeichert wird in der App nichts.</p>
+      <p id="micInfo">Mit Mikrofon hört die App, ob Ihr Kind das Wort gesagt hat. Die Erkennung ist großzügig eingestellt, weil Spracherkennung für Erwachsenen-Stimmen gebaut ist und Kinder mit Aussprachestörungen oft nicht sicher erkennt. Die Knöpfe zum Selbst-Bewerten bleiben deshalb immer da. <b>Datenschutz:</b> In Chrome und Edge wird die Aufnahme zur Erkennung an den Browser-Anbieter (Google bzw. Microsoft) geschickt, in Safari und in der iPhone-App teils an Apple. Gespeichert wird in der App nichts.</p>
       <div class="lbl">Stimm-Spiele in der Laut-Leiter (Schlange, Lok, Feder …)</div>
       <div class="seg" id="segVg"></div>
       <p>Bewegt sich beim Spielen zu wenig, stellen Sie „Leicht“ ein. Reagiert es schon auf Hintergrundgeräusche oder falsche Laute, wählen Sie „Streng“.</p>
@@ -3437,7 +3440,17 @@ function renderParents(){
   $('#voiceWarn').innerHTML=micWarn+(CLIPS?'':(!hasTTS?'<div class="warn" style="margin-bottom:14px">Dieser Browser kann keine Sprache ausgeben. Öffnen Sie die App über canzo-kinder.github.io/wort-spielplatz, dort spricht Nuki in jedem Browser.</div>':
     (!deVoice?'<div class="warn" style="margin-bottom:14px">Keine deutsche Stimme gefunden. Auf dem iPhone: Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Deutsch laden.</div>':'')));
 }
-function openParents(){hush();renderKids();renderParents();renderParents2();renderPStats();ptab('ov');show('parents');$('#parents').scrollTop=0}
+/* iPhone-/iPad-App aus dem App Store: Apple erlaubt dort keine „Testversion“ und verlangt vor dem Eltern-Bereich (E-Mail, Teilen) eine Aufgabe für Erwachsene. Im Browser und auf Android bleibt alles wie bisher. */
+const STOREAPP=location.protocol==='capacitor:';
+function elternFrage(weiter){let ov=$('#frageOv');if(!ov){ov=document.createElement('div');ov.className='overlay';ov.id='frageOv';document.body.appendChild(ov)}
+  const neu=hin=>{const a=6+Math.floor(Math.random()*4),b=6+Math.floor(Math.random()*4),x=a*b,w=shuffle([x,x+a,x-b,x+10]);
+    ov.innerHTML=`<div class="panel" role="dialog" aria-modal="true"><h2>Frage für Erwachsene</h2><p>${hin||'Bitte hol einen Erwachsenen.'}</p><p style="font:800 32px/1.2 var(--f-display)">${a} × ${b} = ?</p><div class="fragegrid">${[...new Set(w)].map(v=>`<button class="bigbtn light" data-v="${v}">${v}</button>`).join('')}</div><button class="bigbtn" id="frageX">Zurück</button></div>`;
+    $('#frageX').onclick=()=>ov.hidden=true;ov.querySelectorAll('[data-v]').forEach(k=>k.onclick=()=>{if(+k.dataset.v===x){ov.hidden=true;weiter()}else neu('Das passt nicht. Hier ist eine neue Frage.')})};
+  neu();ov.hidden=false}
+if(STOREAPP){document.querySelectorAll('.spbeta').forEach(e=>e.remove());const k=document.querySelector('.sec.beta');
+  if(k){k.querySelector('h3').textContent='Ihre Rückmeldung';k.querySelector('p').textContent='Ist Ihnen ein Fehler aufgefallen oder haben Sie eine Idee? Schreiben Sie uns kurz – jede Rückmeldung hilft, die App besser zu machen.'}
+  document.querySelectorAll('#impressum p').forEach(p=>{if(p.innerHTML.includes(' (Testversion)'))p.innerHTML=p.innerHTML.replace(' (Testversion)','')})}
+function openParents(ok){if(STOREAPP&&ok!==true){elternFrage(()=>openParents(true));return}hush();renderKids();renderParents();renderParents2();renderPStats();ptab('ov');show('parents');$('#parents').scrollTop=0}
 function ptab(t){document.querySelectorAll('.ptabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.t===t)));['ov','set','info'].forEach(k=>$('#pt-'+k).hidden=k!==t);$('#parents').scrollTop=0}
 document.querySelectorAll('.ptabs button').forEach(b=>b.onclick=()=>ptab(b.dataset.t));
 document.querySelectorAll('[data-legal]').forEach(a=>a.onclick=e=>{e.preventDefault();ptab('info');const el=document.getElementById(a.dataset.legal);if(el)setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'start'}),60)});
@@ -4004,13 +4017,13 @@ $('#nSticker').onclick=()=>{hush();openTreasure()};
 $('#nEltern').onclick=()=>{hush();$('#gateOv').hidden=false};
 $('#btnGateX').onclick=()=>$('#gateOv').hidden=true;
 /* Impressum & Datenschutz: ohne Eltern-Sperre erreichbar, Text kommt aus dem Wissen-Bereich */
-$('#btnLegal').onclick=()=>{const b=$('#legalBody');if(!b.childElementCount){['#impressum','#datenschutz'].forEach(id=>{const c=$(id).cloneNode(true);c.removeAttribute('id');b.appendChild(c)})}$('#gateOv').hidden=true;$('#legalOv').hidden=false;b.scrollTop=0};
+$('#btnLegal').onclick=()=>{const b=$('#legalBody');if(!b.childElementCount){['#impressum','#datenschutz'].forEach(id=>{const c=$(id).cloneNode(true);c.removeAttribute('id');b.appendChild(c)});if(STOREAPP)b.querySelectorAll('a').forEach(a=>a.replaceWith(a.textContent))}$('#gateOv').hidden=true;$('#legalOv').hidden=false;b.scrollTop=0};
 $('#btnLegalX').onclick=()=>$('#legalOv').hidden=true;
 /* Rückmeldung zur Testversion: öffnet nur das E-Mail-Programm mit der Adresse aus dem Impressum, nichts wird automatisch gesendet */
 $('#btnFeedback').onclick=()=>{const ua=navigator.userAgent;const ger=/iPad/.test(ua)?'iPad':/iPhone/.test(ua)?'iPhone':/Android/.test(ua)?'Android':/Mac/.test(ua)?'Mac':/Windows/.test(ua)?'Windows':'anderes Gerät';
   const a=$('#impressum a[href^="mailto:"]');const ziel=a?a.getAttribute('href').split('?')[0]:'mailto:';
   const body=`Hallo,\n\nmeine Rückmeldung zu Nukis Wortwelt:\n\nWas hat gut geklappt?\n\n\nWas hat nicht geklappt oder war schwierig?\n\n\nIdeen und Wünsche:\n\n\nGerät: ${ger}\n`;
-  location.href=ziel+'?subject='+encodeURIComponent('Rückmeldung Nukis Wortwelt (Testversion)')+'&body='+encodeURIComponent(body)};
+  location.href=ziel+'?subject='+encodeURIComponent('Rückmeldung Nukis Wortwelt'+(STOREAPP?'':' (Testversion)'))+'&body='+encodeURIComponent(body)};
 (function(){const b=$('#btnGate'),bar=b.querySelector('i');let t0=0,raf=0;
   const step=()=>{const p=Math.min(1,(performance.now()-t0)/1500);bar.style.transform=`scaleX(${p})`;if(p>=1){end();$('#gateOv').hidden=true;openParents()}else raf=requestAnimationFrame(step)};
   const start=e=>{e.preventDefault();t0=performance.now();raf=requestAnimationFrame(step)};
