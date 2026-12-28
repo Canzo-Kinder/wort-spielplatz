@@ -26,7 +26,8 @@ jobs:
           grep -c probe.js www/index.html || echo '<script src="probe.js"></script>' >> www/index.html
           npx cap sync ios
       - name: Geraete-Bau
-        run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination generic/platform=iOS CODE_SIGNING_ALLOWED=NO build | grep -E "error:|warning: .*AppDelegate|AppDelegate.swift:|BUILD" | sort -u | tail -n 30
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination generic/platform=iOS CODE_SIGNING_ALLOWED=NO build | grep -E "error:|warning: .*AppDelegate|AppDelegate.swift:|BUILD" | sort -u | tail -n 30
       - name: Simulator
         run: |
           set +e
