@@ -84,6 +84,12 @@ async function pruefeGeraet(browser,G,url){
   const lay=await p.evaluate(()=>{const st=document.getElementById('stage');const z=Math.min(+(getComputedStyle(st).zoom||1),...[...st.children].map(c=>+(getComputedStyle(c).zoom||1)));const o=[];
    if(document.documentElement.scrollWidth>innerWidth+2)o.push('Seite waagrecht zu breit');
    [...document.querySelectorAll('#game button')].filter(e=>e.offsetParent).forEach(e=>{const r=e.getBoundingClientRect();if(r.width<4)return;if(r.right>innerWidth+2||r.left<-2||r.bottom>innerHeight+2||r.top<-2)o.push('Knopf „'+((e.getAttribute('aria-label')||e.textContent||e.id).trim().slice(0,20))+'“ ragt aus dem Bildschirm')});
+   /* Bilder mittig und ganz in ihrem Rahmen? (gemessen an der echten Zeichnung, nicht nur am Kasten) */
+   st.querySelectorAll('.emsvg').forEach(v=>{const k=v.closest('.frame,.card,.kcard,.kpic,.gpic,.qslot,.goods');if(!k||!k.offsetParent||k.closest('.plurow'))return;
+    const c=k.getBoundingClientRect(),b=v.getBoundingClientRect();if(c.width<20||b.width<4)return;let l=b.left,r=b.right,t=b.top,u=b.bottom;
+    v.querySelectorAll('path,circle,ellipse,rect,polygon,line').forEach(e=>{const q=e.getBoundingClientRect();if(q.width+q.height){l=Math.min(l,q.left);r=Math.max(r,q.right);t=Math.min(t,q.top);u=Math.max(u,q.bottom)}});
+    if(l<c.left-1||r>c.right+1||t<c.top-1||u>c.bottom+1)o.push('Bild ragt aus seinem Rahmen');
+    if(Math.abs((b.left+b.right)-(c.left+c.right))/2>c.width*.04)o.push('Bild steht nicht mittig im Rahmen')});
    return {z,o:[...new Set(o)]}});
   if(lay.z<0.6)fund(G.name,NAME,'Fehler',`Spiel wird stark verkleinert (${Math.round(lay.z*100)} %) – Knöpfe sehr klein`);
   else if(lay.z<0.75&&mobil)fund(G.name,NAME,'Hinweis',`Spiel wird verkleinert (${Math.round(lay.z*100)} %)`);
