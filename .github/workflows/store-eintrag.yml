@@ -1,0 +1,18 @@
+name: App-Store-Texte und Bilder eintragen
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: store-eintrag
+jobs:
+  eintragen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip3 install --break-system-packages -q pyjwt cryptography
+      - name: Eintragen (reicht nichts ein)
+        run: python3 werkzeug/ios/store-eintrag.py
+        env:
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_KEY_P8: ${{ secrets.APPSTORE_KEY_P8 }}
