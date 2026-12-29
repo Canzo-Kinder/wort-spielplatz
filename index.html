@@ -1660,16 +1660,21 @@ function wavUrl(out,R){
     return URL.createObjectURL(new Blob([w.buffer],{type:'audio/wav'}))}
 /* Sprach-Dateien einmal entschlüsseln und merken (als 22050-Hz-Daten). Zuerst über den Ton-Motor der App (ac), sonst über einen
    Offline-Motor – das iPhone hat beim Offline-Motor schon gehangen. Jede Datei höchstens 3 s, sonst nächster Weg / später neu. */
-const DEC=new Map();
+const DEC=new Map(),TONWEG={};
+/* Merk-Spiel-Teile liegen zusätzlich fertig entschlüsselt in np/*.pcm (werkzeug/merk-pcm.py) – die braucht kein Ton-Motor */
+const MERKPCM=new Set(["1913.mp3","1961.mp3","1978.mp3","1966.mp3","1076.mp3","1963.mp3","1745.mp3","1642.mp3","1631.mp3","1964.mp3","1965.mp3","1962.mp3","1968.mp3","1970.mp3","1706.mp3","1969.mp3","1967.mp3","1635.mp3","1077.mp3","1037.mp3","1106.mp3","1705.mp3","1751.mp3","1971.mp3","1633.mp3","1755.mp3","1634.mp3"]);
 function tonDaten(f){if(DEC.has(f))return DEC.get(f);
-  const pr=(async()=>{const x=await fetch('n/'+f);if(!x.ok)throw 0;const ab=await x.arrayBuffer();
+  const pr=(async()=>{
+    if(MERKPCM.has(f))try{const y=await fetch('np/'+f.replace('.mp3','.pcm'));if(y.ok){const ab=await y.arrayBuffer(),v=new DataView(ab),n=ab.byteLength>>1,o=new Float32Array(n);
+      for(let i=0;i<n;i++)o[i]=v.getInt16(i*2,true)/32768;TONWEG.pcm=(TONWEG.pcm||0)+1;return o}TONWEG.f='np '+y.status}catch(e){TONWEG.f='np '+(e&&e.message||e)}
+    const x=await fetch('n/'+f);if(!x.ok)throw 0;const ab=await x.arrayBuffer();
     const eins=(ctx,buf)=>Promise.race([new Promise((ok,no)=>{const q=ctx.decodeAudioData(buf,ok,no);q&&q.catch&&q.catch(no)}),wait(3000).then(()=>{throw 0})]);
     let b=null;try{if(ac&&ac.state!=='closed')b=await eins(ac,ab.slice(0))}catch(e){b=null}
-    if(!b){const OC=window.OfflineAudioContext||window.webkitOfflineAudioContext;b=await eins(new OC(1,1,22050),ab)}
+    if(!b){const OC=window.OfflineAudioContext||window.webkitOfflineAudioContext;b=await eins(new OC(1,1,22050),ab)}TONWEG.mp3=(TONWEG.mp3||0)+1;
     const d=b.getChannelData(0),r=b.sampleRate;if(r===22050)return d.slice();
     const n=Math.floor(d.length*22050/r),o=new Float32Array(n),q=r/22050;for(let i=0;i<n;i++){const a=i*q,j=a|0,w=a-j;o[i]=d[j]*(1-w)+(d[j+1]||0)*w}return o})();
   pr.catch(()=>DEC.delete(f));DEC.set(f,pr);return pr}
-function tonDiag(n,ms,ok){if(n<4)return;try{localStorage.setItem('nukiTon',JSON.stringify({ms:Math.round(ms),ok,n,z:Date.now()}))}catch(e){}}
+function tonDiag(n,ms,ok,extra){if(n<4&&!extra)return;try{const a=JSON.parse(localStorage.getItem('nukiTon')||'{}');Object.assign(a,extra||{ms:Math.round(ms),ok,n,w:(TONWEG.pcm?'P'+TONWEG.pcm:'')+(TONWEG.mp3?' M'+TONWEG.mp3:''),f:TONWEG.f||''});localStorage.setItem('nukiTon',JSON.stringify(a))}catch(e){}}
 const JOIN=new Map(),JOINPOS=new Map(); /* JOINPOS: Startzeit (Sekunden) jedes Teils im fertigen Clip */
 /* Sprechtempo schon beim Zusammenbauen einrechnen (WSOLA, Tonhöhe bleibt gleich). Das iPhone spielt dann mit Tempo 1 ab –
    wenn es selbst bremst (playbackRate ≠ 1), bleibt der Ton mitten im Satz hängen („Aussetzer“ im Merk-Spiel). t<1 = langsamer. */
@@ -1702,7 +1707,7 @@ function joinClips(files,gaps,eng,tempo){tempo=tempo&&Math.abs(tempo-1)>.02?Math
       for(let i=0;i<n;i++)out[o+i]=t.d[i]*g*Math.min(1,i/f,(n-1-i)/f);o+=n+gap}
     const u=wavUrl(tempo!==1?dehnen(out,R,tempo):out,R);JOINPOS.set(u,tempo!==1?pos.map(x=>x/tempo):pos);return u})();
   /* hängt etwas (iPhone), nicht für immer festhalten: nach 6 s aufgeben und beim nächsten Mal neu versuchen */
-  const pr2=Promise.race([pr,wait(6000).then(()=>null)]).catch(()=>null).then(u=>{tonDiag(files.length,performance.now()-t0,!!u);if(!u)JOIN.delete(key);return u});
+  const pr2=Promise.race([pr,wait(6000).then(()=>{TONWEG.f=TONWEG.f||'zu langsam';return null})]).catch(e=>{TONWEG.f=TONWEG.f||('Fehler '+(e&&e.message||e));return null}).then(u=>{tonDiag(files.length,performance.now()-t0,!!u);if(!u)JOIN.delete(key);return u});
   JOIN.set(key,pr2);if(JOIN.size>30){const k=JOIN.keys().next().value,alt=JOIN.get(k);JOIN.delete(k);alt.then(u=>{if(u){URL.revokeObjectURL(u);JOINPOS.delete(u)}})}
  return pr2}
 const joinFiles=parts=>{const f=CLIPS?parts.map(p=>CLIPS[ckey(p)]):[];return f.length&&f.every(Boolean)?f:null};
@@ -3102,7 +3107,8 @@ async function merkSpeak(T){const tk=sayToken;const txtAt=k=>T.seq.slice(0,k+1).
   const f=S.mute?null:joinFiles(merkParts(T)),u=f?await joinClips(f,merkGaps(T),true,merkTempo()):null;if(tk!==sayToken)return;
   if(u){const pos=JOINPOS.get(u)||[],tm=[];bubble(txtAt(0)+' …');
     for(let k=1;k<T.seq.length;k++)if(pos[2*k]!=null)tm.push(setTimeout(()=>{if(tk===sayToken)bubble(txtAt(k)+' …')},pos[2*k]*1000));
-    await playFile(u,1,tk,25000); /* Tempo steckt schon in der Aufnahme */tm.forEach(clearTimeout);if(tk!==sayToken)return}
+    const ts=performance.now();await playFile(u,1,tk,25000); /* Tempo steckt schon in der Aufnahme */
+    if(tk===sayToken)tonDiag(0,0,0,{sp:Math.round((performance.now()-ts)/100)/10});tm.forEach(clearTimeout);if(tk!==sayToken)return}
   else for(let k=0;k<T.seq.length;k++){bubble(txtAt(k)+' …');await sayJoin([merkLead(T,k),accArt(T.seq[k].w)+' '+T.seq[k].w]);if(tk!==sayToken)return;await wait(220)}
   bubble('Jetzt du! Was hast du dir gemerkt?')}
 function renderMerk(){const T=G.task;G.rec=true;
@@ -3452,7 +3458,7 @@ function seg(el,items,cur,onPick){
   el.querySelectorAll('button').forEach(b=>b.onclick=()=>{onPick(b.dataset.v);save();renderParents();if(typeof renderParents2==='function')renderParents2()});
 }
 function tonInfo(){const pi=document.getElementById('pt-info');if(!pi)return;let e=document.getElementById('tonDiag');if(!e){e=document.createElement('p');e.id='tonDiag';e.className='betanote';pi.appendChild(e)}
-  let t='';try{const d=JSON.parse(localStorage.getItem('nukiTon')||'null');if(d)t='Technik (Merk-Spiel-Ton): '+(d.ok?'bereit nach '+(d.ms/1000).toFixed(1).replace('.',',')+' s':'nicht fertig geworden')}catch(x){}e.textContent=t;e.hidden=!t}
+  let t='';try{const d=JSON.parse(localStorage.getItem('nukiTon')||'null');if(d)t='Technik (Merk-Spiel-Ton): '+(d.ok?'bereit nach '+(d.ms/1000).toFixed(1).replace('.',',')+' s':'nicht fertig geworden')+(d.w?' · '+d.w:'')+(d.f?' · '+d.f:'')+(d.sp!=null?' · gespielt '+String(d.sp).replace('.',',')+' s':'')}catch(x){}e.textContent=t;e.hidden=!t}
 function renderParents(){tonInfo();
   seg($('#segLaut'),[['ALLE','Alle'],...Object.entries(LAUTE).map(([k,v])=>[k,v.label])],S.laut,v=>S.laut=v);
   seg($('#segAge'),Object.entries(AGES).map(([k,v])=>[k,v.label]),S.age,v=>S.age=v);
