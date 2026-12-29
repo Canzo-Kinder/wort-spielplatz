@@ -1659,12 +1659,20 @@ function wavUrl(out,R){
     for(let i=0;i<out.length;i++)w.setInt16(44+i*2,Math.max(-1,Math.min(1,out[i]))*32767,true);
     return URL.createObjectURL(new Blob([w.buffer],{type:'audio/wav'}))}
 const JOIN=new Map(),JOINPOS=new Map(); /* JOINPOS: Startzeit (Sekunden) jedes Teils im fertigen Clip */
-function joinClips(files,gaps){const key=files.join('+')+(gaps?'|'+gaps.join(','):'');if(JOIN.has(key))return JOIN.get(key);
+function joinClips(files,gaps,eng){const key=files.join('+')+(gaps?'|'+gaps.join(','):'')+(eng?'|eng':'');if(JOIN.has(key))return JOIN.get(key);
   const pr=(async()=>{const R=22050,OC=window.OfflineAudioContext||window.webkitOfflineAudioContext,oc=new OC(1,1,R);
     const bufs=await Promise.all(files.map(async f=>{const x=await fetch('n/'+f);if(!x.ok)throw 0;const ab=await x.arrayBuffer();return new Promise((ok,no)=>{const q=oc.decodeAudioData(ab,ok,no);q&&q.catch&&q.catch(no)})}));
     const st=Math.round(R/100);
-    const teile=bufs.map(b=>{const d=b.getChannelData(0),lv=[];for(let i=0;i+st<=d.length;i+=st){let e=0;for(let j=i;j<i+st;j++)e+=d[j]*d[j];lv.push(Math.sqrt(e/st))}
+    const teile=bufs.map((b,nr)=>{let d=b.getChannelData(0),lv=[];for(let i=0;i+st<=d.length;i+=st){let e=0;for(let j=i;j<i+st;j++)e+=d[j]*d[j];lv.push(Math.sqrt(e/st))}
       const mx=Math.max(...lv,1e-5),an=lv.findIndex(v=>v>mx*.013);let en=lv.length-1;while(en>an&&lv[en]<mx*.013)en--;
+      /* eng: Teil 1, 3, 5 … ist „dann auf“, Teil 2, 4, 6 … „den Apfel“. Nuki soll das wie in einem Zug sagen: am „auf“ den Nachschnaufer nach dem F weg,
+         am „den“ die leise Luft davor weg, und stille Stellen im Wort („die – Ente“) höchstens 50 ms. Gemessen an echten Sätzen („… auf die Kiste“). */
+      if(eng&&nr%2===0){let k=en,run=0;for(let i=en;i>Math.max(an,en-18);i--){if(lv[i]<mx*.032){run++;if(run>=3)k=i}else{if(run>=3)break;run=0}}if(k<en){while(k>an&&lv[k-1]<mx*.032)k--;en=k}
+        return {d:d.slice(Math.max(0,(an-1)*st),en*st),mx}}
+      if(eng){let a=an;while(a<en&&lv[a]<mx*.045)a++;while(en>a&&lv[en]<mx*.016)en--;for(let i=en,q=0;i>a&&en-i<30;i--){if(lv[i]<mx*.022){if(++q>14){en=i;while(en>a&&lv[en]<mx*.022)en--;break}}else q=0} /* Knacken lange nach dem Wortende weg */
+        const st2=[];let run=[];
+        for(let i=Math.max(0,a-1);i<=Math.min(lv.length-1,en+2);i++){if(i>a&&i<en&&lv[i]<mx*.022)run.push(i);else{st2.push(...(run.length>5?[...run.slice(0,3),...run.slice(-2)]:run),i);run=[]}}
+        const o=new Float32Array(st2.length*st);st2.forEach((i,k)=>{o.set(d.subarray(i*st,(i+1)*st),k*st);if(k&&i!==st2[k-1]+1)for(let j=0;j<40;j++){o[k*st+j]*=j/40;o[k*st-1-j]*=j/40}});return {d:o,mx}}
       return {d:d.slice(Math.max(0,(an-1)*st),Math.min(d.length,(en+3)*st)),mx}});
     const ziel=Math.max(...teile.map(t=>t.mx)),gp=k=>Math.round(R*(gaps&&gaps[k]!=null?gaps[k]:.04)),end=Math.round(R*.15);
     const out=new Float32Array(teile.reduce((n,t,k)=>n+t.d.length+gp(k),0)+end);let o=Math.round(R*.02);const pos=[];
@@ -3064,9 +3072,9 @@ function merkTask(i){const pool=MERKW.filter(w=>hasPic(w)&&ART[w]).map(w=>WX[w])
 const merkLead=(T,k)=>k===0?'Tipp zuerst auf':k===T.seq.length-1&&T.seq.length>2?'und zum Schluss auf':'dann auf';
 /* Alle Aufträge als EINE Aufnahme (nur kurze Komma-Pause dazwischen), damit Nuki flüssig aufzählt; die Sprechblase wächst im Takt mit */
 const merkParts=T=>T.seq.flatMap((w,k)=>[merkLead(T,k),accArt(w.w)+' '+w.w]);
-const merkGaps=T=>merkParts(T).slice(1).map((_,i)=>i%2?.22:.04);
+const merkGaps=T=>merkParts(T).slice(1).map((_,i)=>i%2?.2:.015);
 async function merkSpeak(T){const tk=sayToken;const txtAt=k=>T.seq.slice(0,k+1).map((w,j)=>(j?merkLead(T,j):'Tipp zuerst auf')+' '+accArt(w.w)+' '+w.w).join(', ');
-  const f=S.mute?null:joinFiles(merkParts(T)),u=f?await Promise.race([joinClips(f,merkGaps(T)),wait(1500)]):null;if(tk!==sayToken)return;
+  const f=S.mute?null:joinFiles(merkParts(T)),u=f?await Promise.race([joinClips(f,merkGaps(T),true),wait(1500)]):null;if(tk!==sayToken)return;
   if(u){const pos=JOINPOS.get(u)||[],rate=Math.min(1.4,Math.max(.7,S.rate/.85)),tm=[];bubble(txtAt(0)+' …');
     for(let k=1;k<T.seq.length;k++)if(pos[2*k]!=null)tm.push(setTimeout(()=>{if(tk===sayToken)bubble(txtAt(k)+' …')},pos[2*k]/rate*1000));
     await playFile(u,rate,tk,25000);tm.forEach(clearTimeout);if(tk!==sayToken)return}
@@ -3075,7 +3083,7 @@ async function merkSpeak(T){const tk=sayToken;const txtAt=k=>T.seq.slice(0,k+1).
 function renderMerk(){const T=G.task;G.rec=true;
   $('#stage').innerHTML=`<div class="merk"><div class="speak"><button class="bigbtn" id="meHear">🔊 Nochmal hören</button></div>${cardsHTML(T.grid,'<i class="mnum"></i>')}</div>`;
   const hear=async()=>{hush();T.step=0;document.querySelectorAll('#stage .card').forEach(c=>{c.classList.remove('right','hint');c.querySelector('.mnum').textContent=''});const tk=sayToken;await say(T.text);if(tk===sayToken)await merkSpeak(T)};
-  {const f=joinFiles(merkParts(T));if(f)joinClips(f,merkGaps(T))} /* schon vorbereiten, während Nuki „Hör gut zu“ sagt */
+  {const f=joinFiles(merkParts(T));if(f)joinClips(f,merkGaps(T),true)} /* schon vorbereiten, während Nuki „Hör gut zu“ sagt */
   $('#meHear').onclick=hear;
   document.querySelectorAll('#stage .card').forEach(c=>c.onclick=async()=>{if(G.busy||c.classList.contains('right'))return;
     const want=T.seq[T.step];
