@@ -1658,6 +1658,18 @@ function wavUrl(out,R){
     str(0,'RIFF');w.setUint32(4,36+out.length*2,true);str(8,'WAVEfmt ');w.setUint32(16,16,true);w.setUint16(20,1,true);w.setUint16(22,1,true);w.setUint32(24,R,true);w.setUint32(28,R*2,true);w.setUint16(32,2,true);w.setUint16(34,16,true);str(36,'data');w.setUint32(40,out.length*2,true);
     for(let i=0;i<out.length;i++)w.setInt16(44+i*2,Math.max(-1,Math.min(1,out[i]))*32767,true);
     return URL.createObjectURL(new Blob([w.buffer],{type:'audio/wav'}))}
+/* Sprach-Dateien einmal entschlüsseln und merken (als 22050-Hz-Daten). Zuerst über den Ton-Motor der App (ac), sonst über einen
+   Offline-Motor – das iPhone hat beim Offline-Motor schon gehangen. Jede Datei höchstens 3 s, sonst nächster Weg / später neu. */
+const DEC=new Map();
+function tonDaten(f){if(DEC.has(f))return DEC.get(f);
+  const pr=(async()=>{const x=await fetch('n/'+f);if(!x.ok)throw 0;const ab=await x.arrayBuffer();
+    const eins=(ctx,buf)=>Promise.race([new Promise((ok,no)=>{const q=ctx.decodeAudioData(buf,ok,no);q&&q.catch&&q.catch(no)}),wait(3000).then(()=>{throw 0})]);
+    let b=null;try{if(ac&&ac.state!=='closed')b=await eins(ac,ab.slice(0))}catch(e){b=null}
+    if(!b){const OC=window.OfflineAudioContext||window.webkitOfflineAudioContext;b=await eins(new OC(1,1,22050),ab)}
+    const d=b.getChannelData(0),r=b.sampleRate;if(r===22050)return d.slice();
+    const n=Math.floor(d.length*22050/r),o=new Float32Array(n),q=r/22050;for(let i=0;i<n;i++){const a=i*q,j=a|0,w=a-j;o[i]=d[j]*(1-w)+(d[j+1]||0)*w}return o})();
+  pr.catch(()=>DEC.delete(f));DEC.set(f,pr);return pr}
+function tonDiag(n,ms,ok){if(n<4)return;try{localStorage.setItem('nukiTon',JSON.stringify({ms:Math.round(ms),ok,n,z:Date.now()}))}catch(e){}}
 const JOIN=new Map(),JOINPOS=new Map(); /* JOINPOS: Startzeit (Sekunden) jedes Teils im fertigen Clip */
 /* Sprechtempo schon beim Zusammenbauen einrechnen (WSOLA, Tonhöhe bleibt gleich). Das iPhone spielt dann mit Tempo 1 ab –
    wenn es selbst bremst (playbackRate ≠ 1), bleibt der Ton mitten im Satz hängen („Aussetzer“ im Merk-Spiel). t<1 = langsamer. */
@@ -1669,10 +1681,11 @@ function dehnen(x,R,t){const N=Math.round(R*.03)&~1,Hs=N>>1,Ha=Hs*t,tol=Math.rou
     for(let i=0;i<N;i++){y[so+i]+=x[best+i]*win[i];ws[so+i]+=win[i]}prev=best}
   for(let i=0;i<y.length;i++)if(ws[i]>1e-3)y[i]/=ws[i];return y.subarray(0,L)}
 function joinClips(files,gaps,eng,tempo){tempo=tempo&&Math.abs(tempo-1)>.02?Math.round(tempo*100)/100:1;const key=files.join('+')+(gaps?'|'+gaps.join(','):'')+(eng?'|eng':'')+(tempo!==1?'|t'+tempo:'');if(JOIN.has(key))return JOIN.get(key);
-  const pr=(async()=>{const R=22050,OC=window.OfflineAudioContext||window.webkitOfflineAudioContext,oc=new OC(1,1,R);
-    const bufs=await Promise.all(files.map(async f=>{const x=await fetch('n/'+f);if(!x.ok)throw 0;const ab=await x.arrayBuffer();return new Promise((ok,no)=>{const q=oc.decodeAudioData(ab,ok,no);q&&q.catch&&q.catch(no)})}));
+  const t0=performance.now();
+  const pr=(async()=>{const R=22050;
+    const bufs=await Promise.all(files.map(tonDaten));
     const st=Math.round(R/100);
-    const teile=bufs.map((b,nr)=>{let d=b.getChannelData(0),lv=[];for(let i=0;i+st<=d.length;i+=st){let e=0;for(let j=i;j<i+st;j++)e+=d[j]*d[j];lv.push(Math.sqrt(e/st))}
+    const teile=bufs.map((b,nr)=>{let d=b,lv=[];for(let i=0;i+st<=d.length;i+=st){let e=0;for(let j=i;j<i+st;j++)e+=d[j]*d[j];lv.push(Math.sqrt(e/st))}
       const mx=Math.max(...lv,1e-5),an=lv.findIndex(v=>v>mx*.013);let en=lv.length-1;while(en>an&&lv[en]<mx*.013)en--;
       /* eng: Teil 1, 3, 5 … ist „dann auf“, Teil 2, 4, 6 … „den Apfel“. Nuki soll das wie in einem Zug sagen: am „auf“ den Nachschnaufer nach dem F weg,
          am „den“ die leise Luft davor weg, und stille Stellen im Wort („die – Ente“) höchstens 50 ms. Gemessen an echten Sätzen („… auf die Kiste“). */
@@ -1687,9 +1700,11 @@ function joinClips(files,gaps,eng,tempo){tempo=tempo&&Math.abs(tempo-1)>.02?Math
     const out=new Float32Array(teile.reduce((n,t,k)=>n+t.d.length+gp(k),0)+end);let o=Math.round(R*.02);const pos=[];
     for(const [k,t] of teile.entries()){pos.push(o/R);const gap=gp(k);let pk=0;for(const v of t.d)pk=Math.max(pk,Math.abs(v));const g=Math.min(1.5,ziel/t.mx,.95/(pk||1)),n=t.d.length,f=Math.min(90,n>>1);
       for(let i=0;i<n;i++)out[o+i]=t.d[i]*g*Math.min(1,i/f,(n-1-i)/f);o+=n+gap}
-    const u=wavUrl(tempo!==1?dehnen(out,R,tempo):out,R);JOINPOS.set(u,tempo!==1?pos.map(x=>x/tempo):pos);return u})().catch(()=>null);
-  JOIN.set(key,pr);if(JOIN.size>30){const k=JOIN.keys().next().value,alt=JOIN.get(k);JOIN.delete(k);alt.then(u=>{if(u){URL.revokeObjectURL(u);JOINPOS.delete(u)}})}
-  return pr}
+    const u=wavUrl(tempo!==1?dehnen(out,R,tempo):out,R);JOINPOS.set(u,tempo!==1?pos.map(x=>x/tempo):pos);return u})();
+  /* hängt etwas (iPhone), nicht für immer festhalten: nach 6 s aufgeben und beim nächsten Mal neu versuchen */
+  const pr2=Promise.race([pr,wait(6000).then(()=>null)]).catch(()=>null).then(u=>{tonDiag(files.length,performance.now()-t0,!!u);if(!u)JOIN.delete(key);return u});
+  JOIN.set(key,pr2);if(JOIN.size>30){const k=JOIN.keys().next().value,alt=JOIN.get(k);JOIN.delete(k);alt.then(u=>{if(u){URL.revokeObjectURL(u);JOINPOS.delete(u)}})}
+ return pr2}
 const joinFiles=parts=>{const f=CLIPS?parts.map(p=>CLIPS[ckey(p)]):[];return f.length&&f.every(Boolean)?f:null};
 async function sayJoin(parts,rate){if(S.mute)return;const tok=sayToken,f=joinFiles(parts);
   const u=f?await Promise.race([joinClips(f),wait(1500)]):null;if(tok!==sayToken)return;
@@ -3084,7 +3099,7 @@ const merkParts=T=>T.seq.flatMap((w,k)=>[merkLead(T,k),accArt(w.w)+' '+w.w]);
 const merkGaps=T=>merkParts(T).slice(1).map((_,i)=>i%2?.2:.015);
 const merkTempo=()=>Math.min(1.4,Math.max(.7,S.rate/.85));
 async function merkSpeak(T){const tk=sayToken;const txtAt=k=>T.seq.slice(0,k+1).map((w,j)=>(j?merkLead(T,j):'Tipp zuerst auf')+' '+accArt(w.w)+' '+w.w).join(', ');
-  const f=S.mute?null:joinFiles(merkParts(T)),u=f?await Promise.race([joinClips(f,merkGaps(T),true,merkTempo()),wait(1500)]):null;if(tk!==sayToken)return;
+  const f=S.mute?null:joinFiles(merkParts(T)),u=f?await joinClips(f,merkGaps(T),true,merkTempo()):null;if(tk!==sayToken)return;
   if(u){const pos=JOINPOS.get(u)||[],tm=[];bubble(txtAt(0)+' …');
     for(let k=1;k<T.seq.length;k++)if(pos[2*k]!=null)tm.push(setTimeout(()=>{if(tk===sayToken)bubble(txtAt(k)+' …')},pos[2*k]*1000));
     await playFile(u,1,tk,25000); /* Tempo steckt schon in der Aufnahme */tm.forEach(clearTimeout);if(tk!==sayToken)return}
@@ -3436,7 +3451,9 @@ function seg(el,items,cur,onPick){
   el.innerHTML=items.map(([v,l])=>`<button aria-pressed="${String(v)===String(cur)}" data-v="${v}">${l}</button>`).join('');
   el.querySelectorAll('button').forEach(b=>b.onclick=()=>{onPick(b.dataset.v);save();renderParents();if(typeof renderParents2==='function')renderParents2()});
 }
-function renderParents(){
+function tonInfo(){const pi=document.getElementById('pt-info');if(!pi)return;let e=document.getElementById('tonDiag');if(!e){e=document.createElement('p');e.id='tonDiag';e.className='betanote';pi.appendChild(e)}
+  let t='';try{const d=JSON.parse(localStorage.getItem('nukiTon')||'null');if(d)t='Technik (Merk-Spiel-Ton): '+(d.ok?'bereit nach '+(d.ms/1000).toFixed(1).replace('.',',')+' s':'nicht fertig geworden')}catch(x){}e.textContent=t;e.hidden=!t}
+function renderParents(){tonInfo();
   seg($('#segLaut'),[['ALLE','Alle'],...Object.entries(LAUTE).map(([k,v])=>[k,v.label])],S.laut,v=>S.laut=v);
   seg($('#segAge'),Object.entries(AGES).map(([k,v])=>[k,v.label]),S.age,v=>S.age=v);
   seg($('#segRate'),[[0.65,'Langsam'],[0.85,'Normal'],[1,'Zügig']],S.rate,v=>{S.rate=+v;say('So spricht Nuki jetzt.')});
