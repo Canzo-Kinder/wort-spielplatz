@@ -1659,7 +1659,16 @@ function wavUrl(out,R){
     for(let i=0;i<out.length;i++)w.setInt16(44+i*2,Math.max(-1,Math.min(1,out[i]))*32767,true);
     return URL.createObjectURL(new Blob([w.buffer],{type:'audio/wav'}))}
 const JOIN=new Map(),JOINPOS=new Map(); /* JOINPOS: Startzeit (Sekunden) jedes Teils im fertigen Clip */
-function joinClips(files,gaps,eng){const key=files.join('+')+(gaps?'|'+gaps.join(','):'')+(eng?'|eng':'');if(JOIN.has(key))return JOIN.get(key);
+/* Sprechtempo schon beim Zusammenbauen einrechnen (WSOLA, Tonhöhe bleibt gleich). Das iPhone spielt dann mit Tempo 1 ab –
+   wenn es selbst bremst (playbackRate ≠ 1), bleibt der Ton mitten im Satz hängen („Aussetzer“ im Merk-Spiel). t<1 = langsamer. */
+function dehnen(x,R,t){const N=Math.round(R*.03)&~1,Hs=N>>1,Ha=Hs*t,tol=Math.round(R*.008),L=Math.round(x.length/t);
+  const y=new Float32Array(L+N),ws=new Float32Array(L+N),win=new Float32Array(N);for(let i=0;i<N;i++)win[i]=.5-.5*Math.cos(2*Math.PI*i/N);
+  let prev=-1;for(let k=0;;k++){const so=k*Hs,ideal=Math.round(k*Ha);if(ideal+N>x.length||so+N>y.length)break;let best=ideal;
+    if(prev>=0&&prev+Hs+N<=x.length){const nat=prev+Hs;let bc=-Infinity;
+      for(let d=-tol;d<=tol;d++){const q=ideal+d;if(q<0||q+N>x.length)continue;let c=0;for(let i=0;i<N;i+=2)c+=x[q+i]*x[nat+i];if(c>bc){bc=c;best=q}}}
+    for(let i=0;i<N;i++){y[so+i]+=x[best+i]*win[i];ws[so+i]+=win[i]}prev=best}
+  for(let i=0;i<y.length;i++)if(ws[i]>1e-3)y[i]/=ws[i];return y.subarray(0,L)}
+function joinClips(files,gaps,eng,tempo){tempo=tempo&&Math.abs(tempo-1)>.02?Math.round(tempo*100)/100:1;const key=files.join('+')+(gaps?'|'+gaps.join(','):'')+(eng?'|eng':'')+(tempo!==1?'|t'+tempo:'');if(JOIN.has(key))return JOIN.get(key);
   const pr=(async()=>{const R=22050,OC=window.OfflineAudioContext||window.webkitOfflineAudioContext,oc=new OC(1,1,R);
     const bufs=await Promise.all(files.map(async f=>{const x=await fetch('n/'+f);if(!x.ok)throw 0;const ab=await x.arrayBuffer();return new Promise((ok,no)=>{const q=oc.decodeAudioData(ab,ok,no);q&&q.catch&&q.catch(no)})}));
     const st=Math.round(R/100);
@@ -1678,7 +1687,7 @@ function joinClips(files,gaps,eng){const key=files.join('+')+(gaps?'|'+gaps.join
     const out=new Float32Array(teile.reduce((n,t,k)=>n+t.d.length+gp(k),0)+end);let o=Math.round(R*.02);const pos=[];
     for(const [k,t] of teile.entries()){pos.push(o/R);const gap=gp(k);let pk=0;for(const v of t.d)pk=Math.max(pk,Math.abs(v));const g=Math.min(1.5,ziel/t.mx,.95/(pk||1)),n=t.d.length,f=Math.min(90,n>>1);
       for(let i=0;i<n;i++)out[o+i]=t.d[i]*g*Math.min(1,i/f,(n-1-i)/f);o+=n+gap}
-    const u=wavUrl(out,R);JOINPOS.set(u,pos);return u})().catch(()=>null);
+    const u=wavUrl(tempo!==1?dehnen(out,R,tempo):out,R);JOINPOS.set(u,tempo!==1?pos.map(x=>x/tempo):pos);return u})().catch(()=>null);
   JOIN.set(key,pr);if(JOIN.size>30){const k=JOIN.keys().next().value,alt=JOIN.get(k);JOIN.delete(k);alt.then(u=>{if(u){URL.revokeObjectURL(u);JOINPOS.delete(u)}})}
   return pr}
 const joinFiles=parts=>{const f=CLIPS?parts.map(p=>CLIPS[ckey(p)]):[];return f.length&&f.every(Boolean)?f:null};
@@ -3073,17 +3082,18 @@ const merkLead=(T,k)=>k===0?'Tipp zuerst auf':k===T.seq.length-1&&T.seq.length>2
 /* Alle Aufträge als EINE Aufnahme (nur kurze Komma-Pause dazwischen), damit Nuki flüssig aufzählt; die Sprechblase wächst im Takt mit */
 const merkParts=T=>T.seq.flatMap((w,k)=>[merkLead(T,k),accArt(w.w)+' '+w.w]);
 const merkGaps=T=>merkParts(T).slice(1).map((_,i)=>i%2?.2:.015);
+const merkTempo=()=>Math.min(1.4,Math.max(.7,S.rate/.85));
 async function merkSpeak(T){const tk=sayToken;const txtAt=k=>T.seq.slice(0,k+1).map((w,j)=>(j?merkLead(T,j):'Tipp zuerst auf')+' '+accArt(w.w)+' '+w.w).join(', ');
-  const f=S.mute?null:joinFiles(merkParts(T)),u=f?await Promise.race([joinClips(f,merkGaps(T),true),wait(1500)]):null;if(tk!==sayToken)return;
-  if(u){const pos=JOINPOS.get(u)||[],rate=Math.min(1.4,Math.max(.7,S.rate/.85)),tm=[];bubble(txtAt(0)+' …');
-    for(let k=1;k<T.seq.length;k++)if(pos[2*k]!=null)tm.push(setTimeout(()=>{if(tk===sayToken)bubble(txtAt(k)+' …')},pos[2*k]/rate*1000));
-    await playFile(u,rate,tk,25000);tm.forEach(clearTimeout);if(tk!==sayToken)return}
+  const f=S.mute?null:joinFiles(merkParts(T)),u=f?await Promise.race([joinClips(f,merkGaps(T),true,merkTempo()),wait(1500)]):null;if(tk!==sayToken)return;
+  if(u){const pos=JOINPOS.get(u)||[],tm=[];bubble(txtAt(0)+' …');
+    for(let k=1;k<T.seq.length;k++)if(pos[2*k]!=null)tm.push(setTimeout(()=>{if(tk===sayToken)bubble(txtAt(k)+' …')},pos[2*k]*1000));
+    await playFile(u,1,tk,25000); /* Tempo steckt schon in der Aufnahme */tm.forEach(clearTimeout);if(tk!==sayToken)return}
   else for(let k=0;k<T.seq.length;k++){bubble(txtAt(k)+' …');await sayJoin([merkLead(T,k),accArt(T.seq[k].w)+' '+T.seq[k].w]);if(tk!==sayToken)return;await wait(220)}
   bubble('Jetzt du! Was hast du dir gemerkt?')}
 function renderMerk(){const T=G.task;G.rec=true;
   $('#stage').innerHTML=`<div class="merk"><div class="speak"><button class="bigbtn" id="meHear">🔊 Nochmal hören</button></div>${cardsHTML(T.grid,'<i class="mnum"></i>')}</div>`;
   const hear=async()=>{hush();T.step=0;document.querySelectorAll('#stage .card').forEach(c=>{c.classList.remove('right','hint');c.querySelector('.mnum').textContent=''});const tk=sayToken;await say(T.text);if(tk===sayToken)await merkSpeak(T)};
-  {const f=joinFiles(merkParts(T));if(f)joinClips(f,merkGaps(T),true)} /* schon vorbereiten, während Nuki „Hör gut zu“ sagt */
+  {const f=joinFiles(merkParts(T));if(f)joinClips(f,merkGaps(T),true,merkTempo())} /* schon vorbereiten, während Nuki „Hör gut zu“ sagt */
   $('#meHear').onclick=hear;
   document.querySelectorAll('#stage .card').forEach(c=>c.onclick=async()=>{if(G.busy||c.classList.contains('right'))return;
     const want=T.seq[T.step];
