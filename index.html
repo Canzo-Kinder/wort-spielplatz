@@ -855,6 +855,14 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  #path[data-reg=insel]{background-image:url(v/bgq-insel.webp)!important}
 }
 
+/* Breites Hochformat (iPad hochkant): das schmale Hochkant-Bild wuerde gekachelt (Naht, doppelte Blumen) -> breites Bild ohne Naht */
+@media (orientation:portrait) and (min-aspect-ratio:3/5){
+ #game{background:#8fd16a url(v/bgq-wiese-m.webp) center bottom/cover no-repeat!important}
+ #path[data-reg=wiese]{background:#8fd16a url(v/bgq-wiese-m.webp) center bottom/cover no-repeat!important}
+ #path[data-reg=wald]{background:#8fd16a url(v/bgq-wald-m.webp) center bottom/cover no-repeat!important}
+ #path[data-reg=insel]{background:#f3d39a url(v/bgq-insel-m.webp) center bottom/cover no-repeat!important}
+}
+
 /* iPhone hochkant (Safari mit Leisten): Spiele kompakt statt winzig verkleinert */
 @media (orientation:portrait) and (max-width:560px){
  .speak{flex-wrap:nowrap}
