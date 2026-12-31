@@ -968,6 +968,20 @@ body[data-scr=parents] #edgeTop,body[data-scr=parents] #edgeBot{background:#f4f7
  .mund .ringwrap{transform:scale(.8);margin:-12px 0}
  .ksky{height:70px!important}
 }
+
+/* Tablet/iPad: Kopfzeile und Nukis Sprechblase im Spiel größer */
+@media (min-width:700px) and (min-height:700px){#game .gbar,#game .gleft{zoom:1.25}}
+@media (min-width:1000px) and (min-height:1000px){#game .gbar,#game .gleft{zoom:1.4}}
+@media (min-width:700px) and (min-height:700px){
+ .speak{flex-wrap:nowrap}
+ .raterow .row,.row.raterow{flex-wrap:nowrap;gap:10px}
+ #stage .stage-note{margin-block:4px}
+ .speak .bigbtn,.raterow .bigbtn{white-space:nowrap;flex:0 0 auto;width:auto;border-radius:999px}
+ .speak,.raterow .row,.row.raterow{width:max-content;max-width:100%;margin-inline:auto}
+}
+
+/* Startbild auf iPad hochkant: breites Wiesenbild statt gekacheltem Streifen (keine Nähte) */
+@media (orientation:portrait) and (min-aspect-ratio:3/5){#splash{background-image:url(v/bgq-wiese-m.webp)!important;background-size:cover!important;background-repeat:no-repeat!important;background-position:center bottom!important}}
 </style>
 
 
@@ -1381,7 +1395,7 @@ body[data-scr=parents] #edgeTop,body[data-scr=parents] #edgeBot{background:#f4f7
       <h3>Datenschutz</h3>
       <p><b>Kurz gesagt:</b> Nukis Wortwelt braucht kein Konto, zeigt keine Werbung und verfolgt niemanden. Was Ihr Kind spielt, bleibt auf diesem Gerät.</p>
       <h4>Was wird gespeichert?</h4>
-      <p>Fortschritt, Sterne, Sticker, Einstellungen, die Übe-Liste und, falls eingetragen, den Vornamen für den Bericht speichert die App nur im Speicher dieses Browsers auf diesem Gerät. Nichts davon wird an uns oder an andere geschickt. Eine Sicherung (Einstellungen → Sichern) ist eine Datei mit diesen Daten, die ebenfalls nur auf dem Gerät entsteht. Den Übungsbericht als PDF erzeugt die App ebenfalls nur auf dem Gerät; verschickt wird er nur, wenn Sie ihn selbst über das Teilen-Menü weitergeben. Den Fortschritt löschen Sie unter <b>Einstellungen → Sterne &amp; Fortschritt löschen</b>. Alles, auch die Einstellungen, verschwindet, wenn Sie in den Browser-Einstellungen die Website-Daten löschen. Damit die App auch ohne Internet funktioniert, legt der Browser außerdem eine Kopie der App (Bilder, Töne, Programm) auf dem Gerät ab.</p>
+      <p>Fortschritt, Sterne, Sticker, Einstellungen, die Übe-Liste und, falls eingetragen, den Vornamen für den Bericht speichert die App nur auf diesem Gerät (in der iPhone-, iPad- oder Android-App bzw. im Speicher dieses Browsers). Nichts davon wird an uns oder an andere geschickt. Eine Sicherung (Einstellungen → Sichern) ist eine Datei mit diesen Daten, die ebenfalls nur auf dem Gerät entsteht. Den Übungsbericht als PDF erzeugt die App ebenfalls nur auf dem Gerät; verschickt wird er nur, wenn Sie ihn selbst über das Teilen-Menü weitergeben. Den Fortschritt löschen Sie unter <b>Einstellungen → Sterne &amp; Fortschritt löschen</b>. Alles, auch die Einstellungen, verschwindet, wenn Sie die App vom Gerät löschen bzw. im Browser die Website-Daten löschen. Die App funktioniert auch ohne Internet: In der iPhone- und iPad-App sind Bilder, Töne und Programm schon enthalten, im Browser legt der Browser dafür eine Kopie auf dem Gerät ab.</p>
       <h4>Mikrofon</h4>
       <p>Das Mikrofon wird nur benutzt, wenn Ihr Kind auf einen Mikrofon-Knopf tippt.</p>
       <ul><li><b>„Mich hören“ und die Stimm-Spiele</b> (zum Beispiel Schlange oder Lok) laufen nur auf dem Gerät. Die Aufnahme wird kurz abgespielt und dann verworfen, nicht gespeichert und nicht gesendet.</li>
@@ -2251,6 +2265,11 @@ const PAW='<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="15.5
 function renderDots(){ const n=G.R||ROUND,i=Math.min(G.i,n);$('#dots').innerHTML=`<div class="paws" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${i}" aria-label="Fortschritt: ${i} von ${n}">${Array.from({length:n},(_,k)=>`<span class="paw${k<i?' on':k===i?' cur':''}" style="--r:${k%2?12:-12}deg;--y:${k%2?-4:4}px">${PAW}</span>`).join('')}</div>` }
 function bubble(t){$('#gBubble').textContent=t}
 function fitStage(){const st=$('#stage'),g=$('#game');if(!st||!g||g.hidden)return;st.style.zoom='';
+  /* Tablet und großer Bildschirm (iPad): Spiel größer zeigen statt klein in der Mitte – nur so weit, wie alles ohne Scrollen passt */
+  const kurz=Math.min(innerWidth,innerHeight);
+  if(kurz>=700){const zmax=Math.min(1.6,Math.round(kurz/560*20)/20);let z=zmax;const zu=()=>g.scrollHeight>g.clientHeight+1||g.scrollWidth>g.clientWidth+1||st.scrollWidth>st.clientWidth+1;
+    st.style.zoom=String(z);for(let k=0;k<14&&z>1.04&&zu();k++){z=Math.round((z-.05)*100)/100;st.style.zoom=String(z)}
+    if(z>1.04&&!zu())return;st.style.zoom=''}
   const avail=g.clientHeight-(st.getBoundingClientRect().top-g.getBoundingClientRect().top+g.scrollTop)-4,need=st.scrollHeight;
   if(need>avail+2&&avail>120){let z=Math.max(.5,Math.floor(avail/need*100)/100);st.style.zoom=String(z);
     for(let k=0;k<8&&g.scrollHeight>g.clientHeight+1&&z>.5;k++){z=Math.max(.5,z-.03);st.style.zoom=String(z)}}}

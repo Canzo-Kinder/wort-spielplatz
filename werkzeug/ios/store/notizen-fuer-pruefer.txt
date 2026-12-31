@@ -1,0 +1,11 @@
+Notizen für die App-Prüfung (App Store Connect → App-Überprüfung → Notizen) – zum Einfügen:
+
+Nukis Wortwelt is a German-language speech and language practice app for young children (ages 3–8), designed for parents and speech therapists.
+
+How to review:
+- No account or login is needed. All 20 learning games are on the map (three areas: Laut-Wiese, Silben-Wald, Profi-Insel). Tap an area, then a station.
+- Parent area: tap "Eltern" at the bottom, then solve the adult math question (for example 7 × 8 = 56). There you find settings, progress and the PDF report (shared via the iOS share sheet), plus a feedback button that opens Mail.
+- Microphone and speech recognition are optional. They are only used when the child taps a microphone button. Every speaking game also works without the microphone: an adult rates with the buttons "Gut gesagt" / "Üben wir noch". Speech recognition uses Apple's speech framework; audio is not stored or sent to us.
+- The camera is only used for the live mirror in "Grimassen-Spiegel"; nothing is recorded.
+- Stars earned in the games unlock the reward playground ("Spielplatz"). There are no purchases, no ads, no third-party analytics and no links out of the app. All progress stays on the device.
+- The app is educational and does not replace professional diagnosis or therapy.
